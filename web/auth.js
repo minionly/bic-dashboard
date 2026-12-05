@@ -374,7 +374,7 @@
     F.getDoc(F.doc(F.db, 'data', 'current')).then(function (s) {
       var m = s.exists() ? s.data() : null;
       var stat = el('div');
-      var file = el('input', { type: 'file', accept: '.json,application/json', 'class': 'kn-in', style: 'padding:9px 12px;height:auto' });
+      var file = el('input', { type: 'file', accept: '.json,.gz,application/json,application/gzip', 'class': 'kn-in', style: 'padding:9px 12px;height:auto' });
       var go = el('button', { 'class': 'kn-btn pri', type: 'button', text: 'Nạp dữ liệu', style: 'width:auto;padding:0 18px', on: { click: function () {
         var f = file.files && file.files[0];
         if (!f) return stat.replaceChildren(el('div', { 'class': 'kn-err', text: 'Chọn tệp JSON trước.' }));
@@ -389,7 +389,7 @@
         m ? el('p', { text: 'Tệp: ' + (m.name || '') + ' · người nạp: ' + (m.by || '') }) : null,
         el('h3', { text: 'Nạp tệp mới' }),
         me.owner ? el('div', null,
-          el('p', { text: 'Chọn tệp JSON dữ liệu (cùng định dạng tệp đang dùng). Tệp được nén rồi lưu trên Firestore; chỉ người được cấp quyền tải được. Dữ liệu cũ bị thay ngay khi nạp xong.' }),
+          el('p', { text: 'Chọn tệp JSON dữ liệu (cùng định dạng tệp đang dùng), hoặc bản nén .json.gz. Tệp được nén rồi lưu trên Firestore; chỉ người được cấp quyền tải được. Dữ liệu cũ bị thay ngay khi nạp xong.' }),
           file, go, stat)
           : el('p', { text: 'Chỉ chủ trang (' + OWNER + ') nạp được dữ liệu.' }));
     }).catch(function (e) { body.replaceChildren(el('div', { 'class': 'kn-err', text: msg(e) })); });
@@ -399,7 +399,10 @@
     btn.disabled = true;
     function step(t, pct) { stat.replaceChildren(el('p', { style: 'margin-top:12px', text: t }), el('div', { 'class': 'kn-bar' }, el('i', { style: 'width:' + pct + '%' }))); }
     step('Đang đọc tệp…', 5);
-    f.text().then(function (txt) {
+    var read = /\.gz$/i.test(f.name)
+      ? f.arrayBuffer().then(function (b) { return gunzip(new Uint8Array(b)); }).then(function (b) { return new TextDecoder('utf-8').decode(b); })
+      : f.text();
+    read.then(function (txt) {
       var raw;
       try { raw = JSON.parse(txt); } catch (e) { throw new Error('Tệp không phải JSON hợp lệ.'); }
       if (!raw || typeof raw !== 'object' || (!raw.operational && !raw.facts && !raw.companies && !raw.meta))
