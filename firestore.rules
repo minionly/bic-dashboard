@@ -9,10 +9,10 @@ service cloud.firestore {
         && request.auth.token.email_verified == true;
     }
     function email() { return request.auth.token.email.lower(); }
-    function isOwner() { return signedIn() && email() == 'chua-cau-hinh@invalid'; }
+    function isOwner() { return signedIn() && email() == 'nguyenngockhoitran@gmail.com'; }
     // Quản trị: email trong config.json, hoặc do chủ trang thêm ở admins/{email}
     function isAdmin() {
-      return signedIn() && (email() in ['chua-cau-hinh@invalid']
+      return signedIn() && (email() in ['nguyenngockhoitran@gmail.com']
         || exists(/databases/$(database)/documents/admins/$(email())));
     }
     function listed() {

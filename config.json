@@ -1,12 +1,12 @@
 {
   "firebase": {
-    "apiKey": "",
-    "authDomain": "",
-    "projectId": "",
-    "storageBucket": "",
-    "messagingSenderId": "",
-    "appId": ""
+    "apiKey": "AIzaSyCzxWZp26Zu5nfzZ1-kAtCzVvvmV3_-s9A",
+    "authDomain": "bic-dieu-hanh.firebaseapp.com",
+    "projectId": "bic-dieu-hanh",
+    "storageBucket": "bic-dieu-hanh.firebasestorage.app",
+    "messagingSenderId": "80420257540",
+    "appId": "1:80420257540:web:70efc735246fb6a30c1a51"
   },
-  "owner": "",
+  "owner": "nguyenngockhoitran@gmail.com",
   "admins": []
 }
