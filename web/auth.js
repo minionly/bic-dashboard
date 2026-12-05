@@ -255,6 +255,10 @@
 
   /* ---------- Quản trị ---------- */
   var adm = null;
+  function fill(n) {
+    var kids = Array.prototype.slice.call(arguments, 1).filter(function (x) { return x != null && x !== false; });
+    n.replaceChildren.apply(n, kids);
+  }
   function fmtTime(ts) {
     var d = ts && ts.toDate ? ts.toDate() : (ts instanceof Date ? ts : null);
     if (!d) return '…';
@@ -306,7 +310,7 @@
         var a = el('a', { href: URL.createObjectURL(new Blob([text], { type: 'text/csv' })), download: 'nhat-ky-truy-cap.csv' });
         document.body.appendChild(a); a.click(); a.remove();
       } } });
-      body.replaceChildren(
+      fill(body, 
         el('div', { 'class': 'kn-sum' },
           el('div', null, el('b', { text: String(Object.keys(people).length) }), 'người đã vào'),
           el('div', null, el('b', { text: String(week) }), 'lượt trong 7 ngày'),
@@ -318,7 +322,7 @@
         el('h3', { text: 'Bị từ chối' }),
         el('p', { text: 'Người đã đăng nhập nhưng chưa có trong danh sách được xem. Thêm họ ở thẻ Quyền xem nếu cần.' }),
         den.length ? table(den) : el('p', { text: 'Chưa có ai bị từ chối.' }));
-    }).catch(function (e) { body.replaceChildren(el('div', { 'class': 'kn-err', text: msg(e) })); });
+    }).catch(function (e) { fill(body, el('div', { 'class': 'kn-err', text: msg(e) })); });
   }
 
   function admAllow(body) {
@@ -336,7 +340,7 @@
           F.deleteDoc(F.doc(F.db, col, id)).then(function () { openAdmin('allow'); }, function (e) { note.replaceChildren(el('div', { 'class': 'kn-err', text: msg(e) })); });
         } } });
       }
-      body.replaceChildren(
+      fill(body, 
         el('h3', { text: 'Thêm người được xem' }),
         el('p', { text: 'Nhập một email, hoặc @tên-miền để mở cho mọi email của công ty đó (ví dụ @bic.vn). Người được thêm đăng nhập bằng Google hoặc link email.' }),
         el('form', { 'class': 'kn-add', on: { submit: function (e) {
@@ -367,7 +371,7 @@
         emails.length ? el('ul', { 'class': 'kn-list' }, emails.map(function (x) {
           return el('li', null, el('span', null, x.id, el('small', { text: 'thêm ' + fmtTime(x.d.at) })), rm('allow', x.id));
         })) : el('p', { text: 'Chưa có.' }));
-    }).catch(function (e) { body.replaceChildren(el('div', { 'class': 'kn-err', text: msg(e) })); });
+    }).catch(function (e) { fill(body, el('div', { 'class': 'kn-err', text: msg(e) })); });
   }
 
   function admData(body) {
@@ -380,7 +384,7 @@
         if (!f) return stat.replaceChildren(el('div', { 'class': 'kn-err', text: 'Chọn tệp JSON trước.' }));
         upload(f, m, go, stat);
       } } });
-      body.replaceChildren(
+      fill(body, 
         el('h3', { text: 'Dữ liệu đang dùng' }),
         m ? el('div', { 'class': 'kn-sum' },
           el('div', null, el('b', { text: fmtTime(m.at) }), 'nạp lúc'),
@@ -392,7 +396,7 @@
           el('p', { text: 'Chọn tệp JSON dữ liệu (cùng định dạng tệp đang dùng), hoặc bản nén .json.gz. Tệp được nén rồi lưu trên Firestore; chỉ người được cấp quyền tải được. Dữ liệu cũ bị thay ngay khi nạp xong.' }),
           file, go, stat)
           : el('p', { text: 'Chỉ chủ trang (' + OWNER + ') nạp được dữ liệu.' }));
-    }).catch(function (e) { body.replaceChildren(el('div', { 'class': 'kn-err', text: msg(e) })); });
+    }).catch(function (e) { fill(body, el('div', { 'class': 'kn-err', text: msg(e) })); });
   }
 
   function upload(f, old, btn, stat) {
