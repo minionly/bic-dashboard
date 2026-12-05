@@ -1,0 +1,89 @@
+
+/* ===== Bản 21 · Chuyển động =====
+   Một đường cong ra chậm cho mọi thứ; phản hồi nút 120–180ms, đổi trạng thái 240–340ms, số liệu 480–600ms.
+   Chỉ dùng fill-mode backwards để phần tử không giữ stacking context sau khi chạy xong.
+   Máy bật "giảm chuyển động": quy tắc chung trong pro.css tắt hết transition và animation. */
+:root{--ease:cubic-bezier(.22,1,.36,1);--t-fast:.14s;--t-ui:.2s;--t-move:.32s;--t-data:.55s}
+
+/* Phản hồi của mọi điều khiển */
+button,select,input,textarea,summary,a,.btn,.field,.tb-co,.t2 tbody td,tbody td{transition:background-color var(--t-ui) ease,border-color var(--t-ui) ease,color var(--t-ui) ease,box-shadow var(--t-ui) ease,opacity var(--t-ui) ease,filter var(--t-ui) ease,transform var(--t-fast) var(--ease)}
+.btn:active,.hbtn:active,.qa button:active,.side button:active,.a-fig:active,.followups button:active,.starters button:active,.askbox .send:active,.asst-h .ib:active,.dleg button:active,.hb button:active,.dstrip button:active,.composer .send:active{transform:scale(.97)}
+.btn:disabled:active,.askbox .send:disabled:active{transform:none}
+.btn.ai:hover,.topbar .field:hover,.qa button:hover,button.a-fig:hover{transform:translateY(-1px)}
+.btn.ai:hover,.topbar .field:hover{box-shadow:0 2px 4px rgba(9,62,59,.08),0 14px 26px -12px rgba(9,62,59,.34)}
+.btn.ai:active,.qa button:active,button.a-fig:active{transform:translateY(0) scale(.98)}
+.hbtn svg,.btn.back svg{transition:transform var(--t-ui) var(--ease)}
+.hbtn:hover svg{transform:translateX(2px)}
+.btn.back:hover svg{transform:translateX(-2px)}
+.side .ni{transition:transform var(--t-ui) var(--ease)}
+.side button:hover .ni{transform:translateY(-1px) scale(1.06)}
+
+/* Thanh bên: vệt chọn trượt giữa các mục */
+.side .mainnav{position:relative}
+.nav-ind{position:absolute;left:0;top:0;z-index:0;border-radius:14px;background:rgba(255,255,255,.18);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14);pointer-events:none;
+  transition:transform var(--t-move) var(--ease),width var(--t-move) var(--ease),height var(--t-move) var(--ease),opacity var(--t-ui) ease}
+.side .mainnav button{position:relative;z-index:1}
+.side .mainnav.has-ind button.on{background:none;box-shadow:none}
+
+/* Trợ lý: gạch chân trượt giữa các tab, tờ ghi chú trượt vào và trượt ra */
+.asst-tabs{position:relative}
+.tab-ind{position:absolute;left:0;bottom:-1px;height:2px;border-radius:2px;background:var(--accent);pointer-events:none;transition:transform var(--t-move) var(--ease),width var(--t-move) var(--ease),opacity var(--t-ui) ease}
+.asst-tabs.has-ind button[aria-selected="true"]{border-bottom-color:transparent}
+.asst{animation:asstIn .34s var(--ease) backwards}
+.asst.out{animation:asstOut .23s cubic-bezier(.4,0,1,1) forwards;pointer-events:none}
+@keyframes asstIn{from{transform:translateX(36px);opacity:0}}
+@keyframes asstOut{to{transform:translateX(36px);opacity:0}}
+@media (min-width:1200px){body{transition:padding-right var(--t-move) var(--ease)}}
+.apane{animation:paneIn .28s var(--ease) backwards}
+.apane .pcard{animation:rise .4s var(--ease) backwards}
+.apane .pcard:nth-of-type(2){animation-delay:.05s}.apane .pcard:nth-of-type(3){animation-delay:.1s}.apane .pcard:nth-of-type(n+4){animation-delay:.15s}
+.msg,.ans,.act{animation:rise .32s var(--ease) backwards}
+.followups button{animation:rise .3s var(--ease) backwards}
+.followups button:nth-child(2){animation-delay:.05s}.followups button:nth-child(3){animation-delay:.1s}.followups button:nth-child(n+4){animation-delay:.15s}
+.toastin{animation:rise .26s var(--ease) backwards}
+
+/* Đổi trang và đổi tab: nội dung trồi lên theo nhịp, thẻ sau trễ hơn thẻ trước một chút */
+main{animation:paneIn .3s var(--ease) backwards}
+@keyframes paneIn{from{opacity:0;transform:translateY(6px)}}
+@keyframes rise{from{opacity:0;transform:translateY(12px)}}
+@keyframes fadeIn{from{opacity:0}}
+.pane>.kpirow>*,.pane .dgrid>*,.pane>.panel,.pane>section:not(.kpirow){animation:rise .46s var(--ease) backwards}
+.pane>.kpirow>:nth-child(2){animation-delay:.04s}.pane>.kpirow>:nth-child(3){animation-delay:.08s}.pane>.kpirow>:nth-child(4){animation-delay:.12s}
+.pane .dgrid>:nth-child(1){animation-delay:.12s}.pane .dgrid>:nth-child(2){animation-delay:.17s}.pane .dgrid>:nth-child(3){animation-delay:.22s}
+.pane .dgrid>:nth-child(4){animation-delay:.27s}.pane .dgrid>:nth-child(5){animation-delay:.32s}.pane .dgrid>:nth-child(n+6){animation-delay:.37s}
+.pane>.panel:nth-child(2){animation-delay:.07s}.pane>.panel:nth-child(n+3){animation-delay:.14s}
+.verdict h1{animation:fadeIn .35s ease backwards}
+.fchip,.scope-row .fchip{animation:chipIn .24s var(--ease) backwards}
+@keyframes chipIn{from{opacity:0;transform:scale(.9)}}
+.t2 tbody tr,.dleg li,.hb li{animation:fadeIn .3s ease backwards}
+
+/* Số liệu: thanh dài ra lúc xuất hiện và co giãn mượt khi đổi bộ lọc */
+.hb .t i,.t2 .pb i,.kbar i,.cc-rows .cf,.br-bar i,.bar .fill{transition:width var(--t-data) var(--ease),left var(--t-data) var(--ease),right var(--t-data) var(--ease),background-color var(--t-ui) ease;transform-origin:left center;animation:growX .7s var(--ease) backwards}
+.cc-rows.div .cf.neg{transform-origin:right center}
+.kbar b,.cc-rows .goal,.cc-rows .mark,.br-bar .goal{transition:left var(--t-data) var(--ease)}
+@keyframes growX{from{transform:scaleX(0)}}
+.wcol .b i{transition:height var(--t-data) var(--ease);transform-origin:center bottom;animation:growY .7s var(--ease) backwards}
+.wcol:nth-child(2) .b i{animation-delay:.05s}.wcol:nth-child(3) .b i{animation-delay:.1s}.wcol:nth-child(4) .b i{animation-delay:.15s}.wcol:nth-child(n+5) .b i{animation-delay:.2s}
+.cc-cols .cb i{transition:height var(--t-data) var(--ease);transform-origin:center bottom;animation:growY .6s var(--ease) backwards}
+@keyframes growY{from{transform:scaleY(0)}}
+.split .sg{transition:flex-grow var(--t-data) var(--ease),background-color var(--t-ui) ease}
+.donut svg{animation:donutIn .7s var(--ease) backwards}
+@keyframes donutIn{from{opacity:0;transform:rotate(-40deg) scale(.92)}}
+.donut .arc{transition:stroke-dasharray var(--t-data) var(--ease),stroke-dashoffset var(--t-data) var(--ease),opacity var(--t-ui) ease,stroke-width var(--t-ui) var(--ease)}
+.stbar i{transition:flex-grow var(--t-data) var(--ease)}
+.hb button,.dleg button,.t2 tr.go td{transition:background-color var(--t-ui) ease,opacity var(--t-ui) ease,transform var(--t-fast) var(--ease)}
+
+/* Lớp phủ: ngăn kéo trượt từ phải, hộp thoại nở nhẹ, nền mờ dần */
+dialog.drawer[open]{animation:drawerIn .32s var(--ease) backwards}
+@keyframes drawerIn{from{transform:translateX(48px);opacity:0}}
+dialog.kmodal[open],dialog[open]:not(.drawer){animation:modalIn .26s var(--ease) backwards}
+@keyframes modalIn{from{transform:translateY(10px) scale(.975);opacity:0}}
+dialog[open]::backdrop{animation:fadeIn .26s ease backwards}
+details[open]>:not(summary){animation:reveal .24s var(--ease) backwards}
+@keyframes reveal{from{opacity:0;transform:translateY(-4px)}}
+summary svg,summary::marker{transition:transform var(--t-ui) var(--ease)}
+.readout,.hm-leg{transition:opacity var(--t-ui) ease}
+
+/* Các nút đã có transition riêng ở lớp trước: nhắc lại để có thêm nhịp nhấn và nhấc */
+.side button,.qa button,.hbtn,.a-fig,.btn,.btn.ai,.askbox .send,.followups button,.starters button,.asst-h .ib,.topbar .field,.dstrip button,.card-h .seg button{transition:background-color var(--t-ui) ease,border-color var(--t-ui) ease,color var(--t-ui) ease,box-shadow var(--t-ui) ease,opacity var(--t-ui) ease,filter var(--t-ui) ease,transform var(--t-fast) var(--ease)}
+.asst{transition:width var(--t-move) var(--ease)}

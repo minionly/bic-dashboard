@@ -1,0 +1,1214 @@
+<title>Điều hành bán lẻ BIC</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/*__FONT_FACE__*/
+/* Theme BIC (bic.vn, 01/12/2026): xanh ngọc #006B68, nền xanh rất nhạt #EDF8F6, chữ #333, nhấn vàng #FFB81C, font Plus Jakarta Sans. Vàng thương hiệu chỉ dùng cho nhấn giao diện, không dùng cho mức dữ liệu. Bố cục: lưới 12 cột, thiết kế gốc 1440×900; dải chỉ số → hai biểu đồ (5 | 7) → bảng công ty. Một giao diện sáng duy nhất theo brief để trình chiếu nhất quán. */
+:root{
+  --bg:#F5F9F8; --surface:#FFFFFF; --ink:#262F2F; --ink-2:#55615F; --line:#D7E6E3; --line-2:#EDF8F6;
+  --accent:#006B68; --accent-hover:#00524F; --accent-soft:#E3F3F0; --focus:#006B68; --gold:#FFB81C; --gold-deep:#8A5B00;
+  --amber-fg:#334155; --amber-bg:#EEF2F7; --amber-line:#94A3B8; /* dữ liệu tạm: xám xanh nét đứt, tách khỏi màu cảnh báo */
+  --p-xcg:#006B68; --p-cn:#3B7EA1; --p-tn:#8C7A99;
+  --neutral-bar:#8A9AAD; --zero:#94A3B8;
+  --ok:#15803D; --ok-bg:#E9F7EE; --ok-fill:#16A34A; --warn:#854D0E; --warn-bg:#FEF6D8; --warn-fill:#CA8A04; --bad:#B91C1C; --bad-bg:#FDECEC; --bad-fill:#DC2626;
+  --font:"Plus Jakarta Sans", Arial, "Helvetica Neue", system-ui, sans-serif;
+  --fs-title:32px; --fs-block:21px; --fs-num:40px; --fs-body:16px; --fs-small:15px; --fs-min:14px;
+  --r:12px; --gap:24px; --pad:24px;
+  color-scheme:light;
+}
+html{background:var(--bg)}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:var(--fs-body);line-height:1.5;
+  font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0}
+*{box-sizing:border-box}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.shell{max-width:1440px;margin:0 auto;padding-inline:clamp(0px,1.2vw,16px)}
+
+/* Thanh nhận diện */
+.appbar{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:60px;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;white-space:nowrap;font-weight:700;font-size:16px;letter-spacing:.01em;color:var(--accent)}
+.brand .mark{width:10px;height:24px;border-radius:3px;background:linear-gradient(180deg,var(--accent) 0 60%,var(--gold) 60% 100%)}
+.brand .sep{color:var(--line);font-weight:400}
+.brand .sub{color:var(--ink);font-weight:600}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border-radius:999px;
+  border:1px solid var(--line);background:var(--surface);font-weight:600;font-size:var(--fs-small);cursor:pointer;white-space:nowrap;
+  transition:background-color .15s ease,border-color .15s ease}
+.btn:hover{background:var(--accent-soft);border-color:#A9D3CC}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.primary:hover{background:var(--accent-hover)}
+.btn.ghost{border-color:transparent;background:transparent;color:var(--accent)}
+.btn.ghost:hover{background:var(--accent-soft)}
+.btn svg{width:18px;height:18px;flex:none}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.lbl-short{display:none}
+
+/* Đầu trang */
+.pagehead{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 24px;padding:24px 0 18px}
+.pagehead h1{font-size:var(--fs-title);line-height:1.15;font-weight:700;letter-spacing:-.015em;margin:0;text-wrap:balance}
+.meta{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-top:10px;font-size:var(--fs-small);color:var(--ink-2)}
+.meta strong{color:var(--ink);font-weight:600}
+.chip{display:inline-flex;align-items:center;gap:6px;min-height:28px;padding:2px 10px;border-radius:999px;font-size:var(--fs-min);font-weight:600;white-space:nowrap}
+.chip.amber{background:var(--amber-bg);color:var(--amber-fg);border:1px dashed var(--amber-line)}
+.chip.plain{background:var(--line-2);color:var(--ink)}
+.crumbs{display:flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:var(--fs-small);color:var(--ink-2);margin:0 0 10px;padding:0;list-style:none}
+.crumbs li{display:flex;align-items:center;gap:4px}
+.crumbs a,.crumbs button.link{color:var(--accent);font-weight:600;text-decoration:none;background:none;border:0;padding:10px 2px;cursor:pointer;min-height:44px}
+.crumbs a:hover,.crumbs button.link:hover{text-decoration:underline}
+.crumbs [aria-current]{color:var(--ink);font-weight:600}
+.crumbs svg{width:16px;height:16px;color:var(--zero)}
+
+/* Bộ lọc */
+.filters{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--bg);padding:12px 0 14px;border-bottom:1px solid var(--line)}
+.filters .row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;gap:12px 16px;align-items:end}
+.field{display:flex;flex-direction:column;gap:6px;min-width:0}
+.field label{font-size:var(--fs-min);font-weight:600;color:var(--ink-2)}
+.field select{appearance:none;min-height:44px;width:100%;padding:0 40px 0 12px;border-radius:var(--r);border:1px solid #C4DCD7;background-color:var(--surface);
+  font-size:var(--fs-body);font-weight:500;cursor:pointer;text-overflow:ellipsis;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%2355615F' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 14px center}
+.field select:hover{border-color:var(--accent)}
+.field select.active{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);background-color:#F2FAF8}
+.scope{margin:10px 0 0;font-size:var(--fs-min);color:var(--ink-2)}
+.scope strong{color:var(--ink)}
+.filters.compact .row{grid-template-columns:repeat(2,minmax(0,280px)) auto;justify-content:start}
+
+/* Khối */
+.grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:var(--gap);margin-top:var(--gap)}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:var(--pad);min-width:0}
+.panel h2{font-size:var(--fs-block);line-height:1.25;font-weight:700;margin:0;letter-spacing:-.01em;text-wrap:balance}
+.panel .lede{margin:6px 0 0;font-size:var(--fs-small);color:var(--ink-2)}
+.panel-head{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:8px 16px;margin-bottom:18px}
+.c5{grid-column:span 5}.c7{grid-column:span 7}.c12{grid-column:1/-1}.c4{grid-column:span 4}.c6{grid-column:span 6}.c8{grid-column:span 8}
+
+/* Dải chỉ số */
+.kpis{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,.65fr) minmax(0,1.5fr);background:var(--surface);border:1px solid var(--line);border-radius:var(--r);margin-top:var(--gap)}
+.kpi{padding:22px var(--pad);min-width:0}
+.kpi+.kpi{border-left:1px solid var(--line)}
+.kpi .lab{font-size:var(--fs-small);font-weight:600;color:var(--ink-2);margin:0}
+.kpi .num{font-size:var(--fs-num);line-height:1.1;font-weight:700;letter-spacing:-.02em;margin:8px 0 0;color:var(--ink)}
+.kpi .num small{font-size:20px;font-weight:600;letter-spacing:0;color:var(--ink-2);margin-left:6px}
+.kpi .exact{margin:6px 0 0;font-size:var(--fs-small);color:var(--ink-2)}
+.kpi .exact b{color:var(--ink);font-weight:600}
+.note-amber{display:inline-flex;align-items:flex-start;gap:8px;margin-top:12px;padding:8px 12px;border-radius:6px;background:var(--amber-bg);color:var(--amber-fg);border:1px dashed var(--amber-line);font-size:var(--fs-min);font-weight:500;line-height:1.4}
+.note-amber svg{width:16px;height:16px;flex:none;margin-top:2px}
+.stack{display:flex;height:16px;border-radius:4px;overflow:hidden;background:var(--line-2);margin:14px 0 14px}
+.stack span{display:block;height:100%}
+.legend{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.legend li{display:grid;grid-template-columns:14px minmax(0,1fr) auto auto;gap:10px;align-items:center;font-size:var(--fs-small)}
+.legend .sw{width:14px;height:14px;border-radius:3px}
+.legend .v{font-weight:600;text-align:right;white-space:nowrap}
+.legend .p{color:var(--ink-2);text-align:right;min-width:54px;white-space:nowrap}
+
+/* Biểu đồ thanh ngang */
+.bars{display:grid;gap:4px;margin:0;padding:0;list-style:none}
+.bar{display:grid;grid-template-columns:minmax(96px,var(--labw,150px)) minmax(0,1fr) minmax(86px,auto);gap:12px;align-items:center;width:100%;
+  min-height:44px;padding:4px 8px;border-radius:6px;border:1px solid transparent;background:none;text-align:left;cursor:pointer;transition:background-color .15s ease}
+.bar:hover,.bar:focus-visible{background:var(--accent-soft)}
+.bar.static{cursor:default}
+.bar.static:hover{background:none}
+.bar.sel{background:var(--accent-soft);border-color:#A9D3CC}
+.bar.muted .fill{opacity:.32}
+.bar .bl{font-size:var(--fs-small);font-weight:600;color:var(--ink);line-height:1.3;overflow-wrap:anywhere}
+.bar .bl .sub{display:block;font-weight:400;color:var(--ink-2);font-size:var(--fs-min)}
+.bar .track{position:relative;height:22px}
+.bar .fill{position:absolute;top:0;bottom:0;border-radius:3px}
+.bar .zero{position:absolute;top:-6px;bottom:-6px;width:1px;background:var(--zero)}
+.bar .avg{position:absolute;top:-8px;bottom:-8px;border-left:2px dashed var(--ink)}
+.bar .goal-line{position:absolute;top:-8px;bottom:-8px;width:0;border-left:2px solid var(--ok)}
+.bar .bv{font-size:var(--fs-small);font-weight:600;text-align:right;white-space:nowrap}
+.bar .bv .pp{display:block;font-weight:400;color:var(--ink-2);font-size:var(--fs-min)}
+.bar .nodata{font-size:var(--fs-min);color:var(--ink-2);font-style:italic}
+.bar.child{grid-template-columns:minmax(96px,var(--labw,150px)) minmax(0,1fr) minmax(86px,auto);min-height:36px}
+.bar.child .bl{font-weight:500;padding-left:16px;color:var(--ink-2)}
+.bar.child .track{height:12px}
+.subhead{font-size:var(--fs-min);font-weight:600;color:var(--ink-2);margin:14px 8px 4px}
+.readout{margin-top:14px;padding:12px 14px;border-radius:6px;background:var(--line-2);font-size:var(--fs-small);color:var(--ink-2);min-height:48px}
+.readout b{color:var(--ink);font-weight:600}
+.axisnote{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:var(--fs-min);color:var(--ink-2)}
+.axisnote i{display:inline-block;width:0;height:16px;border-left:2px dashed var(--ink)}
+.axisnote i.r{border-left:2px solid var(--ok)} .axisnote span+i{margin-left:14px}
+.lvl-legend.note-only{display:block;white-space:normal;font-size:13.5px;line-height:1.5}
+
+/* Diễn giải */
+.say{margin:0;font-size:17px;line-height:1.6;max-width:78ch}
+.say b{font-weight:600}
+.checks{margin:14px 0 0;padding:0;list-style:none;display:grid;gap:8px}
+.checks li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:10px;font-size:var(--fs-small);color:var(--ink);line-height:1.5}
+.checks svg{width:20px;height:20px;color:var(--accent);margin-top:1px}
+
+/* Bảng */
+.tbl-tools{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;margin:18px 0 12px}
+.count{font-size:var(--fs-small);color:var(--ink-2)}
+.count b{color:var(--ink)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;background:var(--surface);overflow:hidden}
+.seg button{min-height:44px;padding:0 14px;border:0;background:none;font-size:var(--fs-small);font-weight:600;color:var(--ink-2);cursor:pointer}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed="true"]{background:var(--accent);color:#fff}
+.seg button:not([aria-pressed="true"]):hover{background:var(--accent-soft);color:var(--ink)}
+.tablewrap{overflow:auto;max-height:min(620px,72vh);border:1px solid var(--line);border-radius:var(--r)}
+table{width:100%;border-collapse:separate;border-spacing:0;font-size:var(--fs-small);min-width:860px}
+thead th{position:sticky;top:0;z-index:2;background:#EDF8F6;text-align:left;font-size:var(--fs-min);font-weight:600;color:var(--ink-2);padding:12px 14px;border-bottom:1px solid var(--line);white-space:nowrap}
+tbody td{padding:10px 14px;border-bottom:1px solid var(--line-2);vertical-align:middle;height:56px}
+tbody tr:last-child td{border-bottom:0}
+th.n,td.n{text-align:right;white-space:nowrap}
+tbody tr.go{cursor:pointer}
+tbody tr.go:hover td{background:#F2FAF8}
+tbody tr.hl td{background:#E8F5F2}
+td .nm{font-weight:600;color:var(--ink)}
+td .vnd{display:block;font-size:var(--fs-min);color:var(--ink-2);font-weight:400}
+td .rank{color:var(--ink-2)}
+.dev{font-weight:600}
+.dev.ok,.num.ok{color:var(--ok)} .dev.warn,.num.warn{color:var(--warn)} .dev.bad,.num.bad{color:var(--bad)}
+.dev.ok .dbar .b{background:var(--ok-fill)} .dev.warn .dbar .b{background:var(--warn-fill)} .dev.bad .dbar .b{background:var(--bad-fill)}
+.lvl{display:inline-flex;align-items:center;gap:7px;min-height:28px;padding:0 11px;border-radius:999px;font-size:var(--fs-min);font-weight:600;white-space:nowrap;border:1px solid transparent}
+.lvl::before{content:"";width:9px;height:9px;border-radius:50%;background:currentColor;flex:none}
+.lvl.ok{background:var(--ok-bg);color:var(--ok);border-color:#BFE3CB} .lvl.ok::before{background:var(--ok-fill)}
+.lvl.warn{background:var(--warn-bg);color:var(--warn);border-color:#F0DC9A} .lvl.warn::before{background:var(--warn-fill)}
+.lvl.bad{background:var(--bad-bg);color:var(--bad);border-color:#F5C2C2} .lvl.bad::before{background:var(--bad-fill)}
+.lvl.none{background:var(--line-2);color:var(--ink-2)} .lvl.none::before{background:var(--zero)}
+.lvl b{font-weight:700}
+tbody tr.l-ok td:first-child{box-shadow:inset 5px 0 0 var(--ok-fill)}
+tbody tr.l-warn td:first-child{box-shadow:inset 5px 0 0 var(--warn-fill)}
+tbody tr.l-bad td:first-child{box-shadow:inset 5px 0 0 var(--bad-fill)}
+tbody td:first-child{padding-left:20px}
+.lvl-legend{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin:0 0 14px;padding:0;list-style:none;font-size:var(--fs-min);color:var(--ink-2)}
+.lvl-legend li{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.lvl-legend li+li{margin-left:6px}
+.lvl-legend .note{flex-basis:100%;margin-left:0;white-space:normal;font-size:13.5px}
+.lvlcount{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 0}
+.dev .rel{display:block;font-weight:400;font-size:var(--fs-min);color:var(--ink-2)}
+.empty{color:var(--ink-2);font-style:italic}
+.btn.sm{min-height:40px;padding:0 12px;font-size:var(--fs-min)}
+
+/* Chi tiết */
+.dkpis{display:grid;grid-template-columns:minmax(0,1.3fr) repeat(3,minmax(0,1fr));background:var(--surface);border:1px solid var(--line);border-radius:var(--r);margin-top:var(--gap)}
+.dkpis .kpi .num{font-size:34px}
+.dkpis .kpi:first-child .num{font-size:var(--fs-num)}
+.find{margin:0;padding:0;list-style:none;display:grid;gap:14px}
+.find li{padding:14px 16px;border-radius:6px;background:var(--line-2)}
+.find .obs{font-weight:600;margin:0}
+.find .act{margin:6px 0 0;font-size:var(--fs-small);color:var(--ink-2)}
+.cmp{display:block;font-size:var(--fs-min);color:var(--ink-2);font-weight:400}
+.disclosure{margin-top:var(--gap)}
+.disclosure .btn[aria-expanded="true"] svg{transform:rotate(180deg)}
+
+/* Mô phỏng tuần */
+.weeks{display:flex;align-items:stretch;gap:8px;margin-top:20px}
+.wk{display:flex;flex-direction:column;align-items:stretch;min-width:0;border:1px solid transparent;border-radius:6px;background:none;padding:6px;cursor:pointer;text-align:center}
+.wk .plot{position:relative;height:190px}
+.wk .plot .col{position:absolute;left:0;right:0}
+.wk .plot .ax{position:absolute;left:-6px;right:-6px;height:1px;background:var(--zero)}
+.wk .plot .wv{position:absolute;left:0;right:0}
+.wk:hover{background:var(--line-2)}
+.wk[aria-pressed="true"]{background:var(--accent-soft);border-color:#A9D3CC}
+.wk .col{background:var(--accent);min-height:2px}
+.wk .col.neg{background:var(--neutral-bar)}
+.wk.partial .col:not(.neg){background:repeating-linear-gradient(135deg,var(--accent) 0 6px,#3E9490 6px 10px)}
+.wk.after .col{opacity:.35}
+.wk .wv{font-size:var(--fs-min);font-weight:600;white-space:nowrap;line-height:20px}
+.wk .wl{font-size:var(--fs-min);font-weight:600;margin-top:8px;white-space:nowrap}
+.wk .wd{font-size:var(--fs-min);color:var(--ink-2);white-space:nowrap}
+.cum{display:flex;flex-wrap:wrap;gap:12px 32px;align-items:baseline;margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
+.cum .big{font-size:28px;font-weight:700}
+
+/* Hộp nguồn */
+dialog.drawer{margin:0 0 0 auto;height:100%;max-height:100%;width:min(760px,100vw);max-width:100vw;padding:0;border:0;border-left:1px solid var(--line);background:var(--surface);color:var(--ink);box-shadow:-12px 0 32px rgba(0,64,62,.12)}
+dialog.drawer::backdrop{background:rgba(3,7,25,.35)}
+.dhead{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--surface);padding:16px 24px;border-bottom:1px solid var(--line)}
+.dhead h2{margin:0;font-size:var(--fs-block)}
+.dbody{padding:8px 24px 40px}
+.dbody h3{font-size:18px;margin:28px 0 10px}
+.dbody p,.dbody li{font-size:var(--fs-small);line-height:1.6}
+.dbody ul{padding-left:20px;margin:8px 0}
+.dbody code{font-family:ui-monospace,"Cascadia Code",Consolas,monospace;font-size:14px;background:var(--line-2);padding:1px 5px;border-radius:4px}
+.kv{display:grid;grid-template-columns:minmax(120px,190px) minmax(0,1fr);gap:8px 16px;margin:0}
+.kv dt{font-weight:600;font-size:var(--fs-small);color:var(--ink-2)}
+.kv dd{margin:0;font-size:var(--fs-small)}
+.mini{width:100%;min-width:0;font-size:var(--fs-min)}
+.mini th{position:static;background:var(--line-2)}
+.mini td{height:auto;padding:8px 12px}
+.mini td,.mini th{padding:8px 12px}
+.pass{display:inline-flex;align-items:center;gap:6px;font-weight:600;color:var(--ok)}
+.fail{display:inline-flex;align-items:center;gap:6px;font-weight:600;color:var(--bad)}
+.pass svg,.fail svg{width:16px;height:16px}
+.planbox{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0}
+.planbox .cell{border:1px solid var(--line);border-radius:6px;padding:14px}
+.planbox .cell .num{font-size:24px;font-weight:700;margin-top:4px}
+.planbox .cell .lab{font-size:var(--fs-min);color:var(--ink-2);font-weight:600}
+details.more{margin-top:10px;border:1px solid var(--line);border-radius:6px}
+details.more summary{cursor:pointer;min-height:44px;display:flex;align-items:center;padding:0 14px;font-weight:600;font-size:var(--fs-small)}
+details.more[open] summary{border-bottom:1px solid var(--line)}
+details.more .inner{max-height:360px;overflow:auto}
+
+/* Màn hình nạp tệp */
+.loader{max-width:640px;margin:12vh auto;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:32px}
+.loader h1{font-size:26px;margin:0 0 8px}
+.loader p{color:var(--ink-2);margin:0 0 20px}
+.err{margin-top:16px;padding:12px 14px;border-radius:6px;background:var(--bad-bg);color:var(--bad);font-size:var(--fs-small);font-weight:500}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+.foot{margin:40px 0 32px;font-size:var(--fs-min);color:var(--ink-2);border-top:1px solid var(--line);padding-top:16px}
+
+/* Chỉ báo */
+.scope-row{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;margin:8px 0 0;font-size:var(--fs-min);color:var(--ink-2)}
+.scope-row strong{color:var(--ink)}
+.fchip{display:inline-flex;align-items:center;min-height:44px;padding:0;border:0;background:none;cursor:pointer}
+.fchip .pill{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 8px 0 12px;border-radius:999px;border:1px solid #A9D3CC;background:var(--accent-soft);color:var(--accent);font-weight:600;font-size:var(--fs-min);white-space:nowrap}
+.fchip:hover .pill{background:#D2ECE7;border-color:var(--accent)}
+.fchip:focus-visible{outline:none}
+.fchip:focus-visible .pill{outline:3px solid var(--focus);outline-offset:2px}
+.fchip svg{width:16px;height:16px}
+.meter{display:block;width:132px;height:5px;margin:7px 0 0 auto;background:var(--line-2);border-radius:3px;overflow:hidden}
+.meter i{display:block;height:100%;background:var(--accent);border-radius:3px}
+.dots{display:inline-flex;gap:4px;margin-right:8px;vertical-align:middle}
+.dots i{width:9px;height:9px;border-radius:50%;border:1.5px solid var(--neutral-bar);background:var(--surface)}
+.dots i.on{background:var(--accent);border-color:var(--accent)}
+.devrow{display:inline-flex;align-items:center;gap:6px}
+.devrow svg{width:16px;height:16px;color:inherit;flex:none}
+.dbar{position:relative;display:block;width:132px;height:6px;margin:7px 0 0 auto;background:var(--line-2);border-radius:3px}
+.dbar .mid{position:absolute;left:50%;top:-4px;bottom:-4px;width:2px;margin-left:-1px;background:var(--ink-2)}
+.dbar .b{position:absolute;top:0;bottom:0;background:var(--neutral-bar)}
+.kpi .rankline{display:flex;align-items:center;gap:10px;margin:8px 0 0;font-size:var(--fs-small);color:var(--ink-2)}
+.kpi .rankline b{color:var(--ink)}
+.kpi .rankline .dots i{width:12px;height:12px}
+.num .dir{display:inline-flex;vertical-align:middle;margin-right:6px}
+.num .dir svg{width:28px;height:28px;color:inherit}
+.count-chip{display:inline-flex;align-items:center;min-height:28px;padding:0 10px;border-radius:999px;background:var(--accent);color:#fff;font-size:var(--fs-min);font-weight:600;white-space:nowrap}
+.headrow{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 24px;width:100%}
+.btn.back{font-size:var(--fs-body)}
+
+@media (max-width:1180px){
+  .c5,.c7,.c4,.c6,.c8{grid-column:1/-1}
+  .kpis{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .kpis .kpi:last-child{grid-column:1/-1;border-left:0;border-top:1px solid var(--line)}
+  .dkpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .dkpis .kpi:nth-child(3){border-left:0}
+  .dkpis .kpi:nth-child(n+3){border-top:1px solid var(--line)}
+  .filters .row{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .filters .row .reset{grid-column:1/-1;justify-self:start}
+  .filters.compact .row{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:640px){
+  :root{--fs-num:28px}
+  .filters{position:static}
+  .filters .row,.filters.compact .row{grid-template-columns:minmax(0,1fr)}
+  .kpis,.dkpis{grid-template-columns:minmax(0,1fr)}
+  .kpis .kpi+.kpi,.dkpis .kpi+.kpi{border-left:0;border-top:1px solid var(--line)}
+  .bar{grid-template-columns:minmax(0,1fr) minmax(76px,auto);row-gap:4px}
+  .bar .track{grid-column:1/-1;grid-row:2}
+  .bar .bl{grid-column:1;grid-row:1}
+  .bar .bv{grid-column:2;grid-row:1}
+  .planbox{grid-template-columns:1fr}
+  .kv{grid-template-columns:1fr}
+  .weeks{gap:4px}
+  .wk{padding:4px 2px}
+  .wk .wv{font-size:12px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+/*__ASST_CSS__*/
+</style>
+
+<!-- IMPECCABLE CONTRACT · seed 6d31e85d
+THESIS: Trang nhất của một báo cáo điều hành: câu kết luận tính bằng số đứng làm tiêu đề, không phải dải ô KPI. Từ chối lưới thẻ ngang hàng của dashboard mặc định.
+OWN-WORLD: Giấy trắng, mực xanh đen, một màu nhấn xanh ngọc BIC #006B68, vàng BIC chỉ là dấu thương hiệu. Phần nội dung phẳng, ngăn bằng khoảng trắng và kẻ mảnh; nút chữ nhật bo 8px; mức tốt/trung bình/kém là chấm màu + chữ. Plus Jakarta Sans theo bic.vn.
+STORY: Anh Tuấn đọc kết luận trong 5 giây, nhìn bản đồ nhiệt để thấy cụm nào yếu, bấm vào danh sách "cần xem trước".
+FIRST VIEWPORT: thanh điều hướng 4 mục · tiêu đề kết luận · 3 con số · bản đồ nhiệt (trái) + danh sách cần xem (phải).
+SURFACES: Tổng quan · Công ty · Đơn vị tốt · Đơn lớn · chi tiết công ty · trợ lý (tờ bên phải, nền trắng).
+-->
+<div id="root"></div>
+<script type="application/json" id="bic-data">__BIC_DATA__</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/htm@3.1.1/dist/htm.umd.js"></script>
+<script>
+(function(){
+"use strict";
+const {useState,useMemo,useEffect,useRef,useCallback}=React;
+const html=htm.bind(React.createElement);
+
+/* ---------- Định dạng số ---------- */
+const nfCache={};
+const nf=(min,max)=>nfCache[min+'-'+max]||(nfCache[min+'-'+max]=new Intl.NumberFormat('vi-VN',{minimumFractionDigits:min,maximumFractionDigits:max}));
+const MINUS='−';
+function sgnStr(s,n){return n<0?MINUS+s.replace('-',''):s;}
+function vnd(n){return sgnStr(nf(0,2).format(n),n)+' đồng';}
+function tyNum(n,d=2){return sgnStr(nf(d,d).format(n/1e9),n);}
+function money(n,{unit=true}={}){
+  const a=Math.abs(n);
+  if(a>=1e9) return tyNum(n)+(unit?' tỷ đồng':' tỷ');
+  if(a>=1e6) return sgnStr(nf(1,1).format(n/1e6),n)+(unit?' triệu đồng':' triệu');
+  return vnd(n);
+}
+function moneyShort(n){return money(n,{unit:false});}
+function signed(n,f=money){if(n===0)return '0 đồng';return (n>0?'+':MINUS)+f(Math.abs(n));}
+function pct(x,d=1){return sgnStr(nf(d,d).format(x),x)+'%';}
+const clusterLabel=id=>'Cụm '+id;
+const dateVN=s=>{const [y,m,d]=s.split('-');return d+'/'+m;};
+
+/* ---------- Biểu tượng (SVG nét 2px) ---------- */
+/* Mỗi công ty có kế hoạch riêng, nên so sánh bằng tỷ lệ, không bằng số tiền.
+   % đạt kế hoạch = phí tạm tính ÷ kế hoạch tháng của chính công ty.
+   Mức màu theo mô tả dashboard của BIC (01/12/2026): xanh trên 90%, vàng từ 60% đến 90%, đỏ dưới 60%.
+   PLAN_FULL = 100% là mốc "đạt kế hoạch" để tính số tiền còn thiếu; tách khỏi ngưỡng màu. */
+const PLAN_FULL=100,LVL_HI=90,LVL_LO=60;
+let PLAN_NOTE=''; // đặt lại trong buildModel theo tệp đang mở
+const LVL={ok:{t:'Trên '+LVL_HI+'%',fill:'var(--ok-fill)'},warn:{t:LVL_LO+'–'+LVL_HI+'%',fill:'var(--warn-fill)'},bad:{t:'Dưới '+LVL_LO+'%',fill:'var(--bad-fill)'}};
+function lvlOf(p){if(p==null||!isFinite(p))return null;return p>LVL_HI?'ok':p>=LVL_LO?'warn':'bad';}
+function lvlText(l){return l?LVL[l].t:'';}
+const LVL_RANGE={ok:'lớn hơn '+LVL_HI+'% kế hoạch; từ 100% trở lên mới là đạt kế hoạch',warn:'từ '+LVL_LO+'% đến '+LVL_HI+'% kế hoạch, gồm cả hai biên',bad:'nhỏ hơn '+LVL_LO+'% kế hoạch'};
+function LvlPill({l,filtered}){if(!l)return html`<span class="lvl none" title=${filtered?'Kế hoạch chỉ có ở mức tổng công ty, nên không xếp mức khi lọc nhóm hoặc kênh':''}>${filtered?'Không xếp mức khi lọc':'Chưa xếp mức'}</span>`;
+  return html`<span class=${'lvl '+l} title=${'Mức màu: '+LVL_RANGE[l]}>${LVL[l].t}</span>`;}
+function LvlLegend({filtered}){
+  if(filtered)return html`<p class="lvl-legend note-only">Đang lọc nhóm sản phẩm hoặc kênh. Kế hoạch chỉ có ở mức tổng công ty, nên trang lấy phí của phần đang lọc chia cho kế hoạch tổng của công ty để so giữa các công ty, và không xếp mức màu.</p>`;
+  return html`<ul class="lvl-legend" aria-label="Chú giải mức theo % đạt kế hoạch">
+  <li><span class="lvl ok">Trên ${LVL_HI}%</span><span>lớn hơn ${LVL_HI}%; đạt kế hoạch là từ 100%</span></li>
+  <li><span class="lvl warn">${LVL_LO}–${LVL_HI}%</span><span>gồm cả ${LVL_LO}% và ${LVL_HI}%</span></li>
+  <li><span class="lvl bad">Dưới ${LVL_LO}%</span><span>nhỏ hơn ${LVL_LO}%</span></li></ul>`;}
+const I={
+  doc:html`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg>`,
+  back:html`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>`,
+  chev:html`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>`,
+  down:html`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>`,
+  close:html`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>`,
+  info:html`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>`,
+  search:html`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>`,
+  up:html`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>`,
+  dn:html`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg>`,
+  ok:html`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`,
+  x:html`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 7L7 17M7 7l10 10"/></svg>`,
+  dl:html`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>`,
+  file:html`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>`,
+};
+
+/* ---------- Đọc và kiểm dữ liệu ---------- */
+const REQ_COLS=['week_id','company_id','product_id','subgroup','channel','amount_minor','source_row_count'];
+function buildModel(raw){
+  if(!raw||typeof raw!=='object') throw new Error('Tệp không phải JSON hợp lệ.');
+  if(raw.schema_version!=='bic-demo-v1') throw new Error('Tệp có phiên bản cấu trúc "'+(raw.schema_version||'không rõ')+'". Cần tệp bic-demo-v1 (BIC_Du_lieu_Demo_2026-10.json).');
+  const cols=raw.facts_columns||[];
+  const miss=REQ_COLS.filter(c=>!cols.includes(c));
+  if(miss.length) throw new Error('Thiếu cột trong facts_columns: '+miss.join(', ')+'.');
+  if(!Array.isArray(raw.facts)||!Array.isArray(raw.companies)||!Array.isArray(raw.products)||!Array.isArray(raw.weeks)) throw new Error('Tệp thiếu một trong các mảng companies, products, weeks hoặc facts.');
+  const ix={};cols.forEach((c,i)=>ix[c]=i);
+  const scale=Number(raw.amount_scale)||1;
+  const facts=raw.facts.map(r=>({w:Number(r[ix.week_id]),co:String(r[ix.company_id]),p:String(r[ix.product_id]),sg:r[ix.subgroup]?String(r[ix.subgroup]):'',ch:String(r[ix.channel]),m:Number(r[ix.amount_minor]),n:Number(r[ix.source_row_count])}));
+  const companies=raw.companies.map(c=>({id:String(c.company_id),name:String(c.company_name),cl:String(c.cluster_id)}));
+  const coById=new Map(companies.map(c=>[c.id,c]));
+  const clusterIds=[...new Set(companies.map(c=>c.cl))].sort((a,b)=>{const na=/^\d+$/.test(a),nb=/^\d+$/.test(b);if(na&&nb)return a-b;if(na)return 1;if(nb)return -1;return a.localeCompare(b);});
+  const products=raw.products.map(p=>({id:String(p.product_id),name:String(p.product_name)}));
+  const prodName=Object.fromEntries(products.map(p=>[p.id,p.name]));
+  const channelsByProduct={};
+  for(const f of facts){if(HIDE_CH.has(f.ch))continue;(channelsByProduct[f.p]=channelsByProduct[f.p]||new Set()).add(f.ch);}
+  const allChannels=[...new Set(facts.map(f=>f.ch))].filter(c=>!HIDE_CH.has(c)).sort((a,b)=>a.localeCompare(b,'vi'));
+  const subgroups=[...new Set(facts.filter(f=>f.p==='CN'&&f.sg).map(f=>f.sg))];
+  // Kế hoạch tháng theo công ty (bảng PHH). Thiếu kế hoạch thì công ty đó không có % đạt.
+  const plan=raw.plan_reference_2026||{};const mo=String(raw.period||'').split('-')[1];
+  const target=new Map((plan.source_phh_by_company||[]).filter(r=>Number(r.october_target_vnd)>0&&mo==='10').map(r=>[String(r.company_id),Number(r.october_target_vnd)]));
+  const tSum=[...target.values()].reduce((a,b)=>a+b,0);const oct=(plan.source_monthly_schedule||[]).find(r=>r.month===raw.period);
+  PLAN_NOTE=target.size?('Kế hoạch tháng '+Number(mo)+' = 10% kế hoạch năm của từng công ty (bảng PHH), cộng '+nf(2,2).format(tSum/1e9)+' tỷ.'+(oct?' Bảng phân khai tháng ghi '+nf(2,2).format(oct.target_vnd/1e9)+' tỷ, lệch '+nf(2,2).format(Math.abs(tSum-oct.target_vnd)/1e9)+' tỷ; chờ anh Vũ xác nhận nguồn kế hoạch.':'')):'Tệp chưa có kế hoạch theo công ty.';
+  const present=new Set(facts.map(f=>f.co));
+  const M={raw,scale,facts,companies,coById,clusterIds,products,prodName,channelsByProduct,allChannels,subgroups,weeks:raw.weeks,period:raw.period,target,tSum,present};
+  // Có `operational` thì dùng dữ liệu vận hành đã nạp; các hàm tự sinh số (buildSyn) chỉ còn chạy với tệp đời cũ không có phần này.
+  try{M.ops=buildOps(M);M.syn=M.ops?M.ops.view(M.period,false):buildSyn(M);M.pc=M.syn;SPLIT_PLAN=!!(M.syn&&M.syn.cells&&M.syn.cells.length);}catch(e){try{console.error(e);}catch(_){}M.ops=null;M.syn=null;M.pc=null;SPLIT_PLAN=false;}
+  return M;
+}
+const PCOLOR={XCG:'var(--p-xcg)',CN:'var(--p-cn)',TN_HH:'var(--p-tn)'};
+const periodLabel=p=>{const [y,m]=String(p||'').split('-');return 'Tháng '+Number(m)+'/'+y;};
+
+/* Tổng hợp: cộng số nguyên amount_minor rồi mới chia scale */
+function matchPC(f,flt){return (!flt.product||f.p===flt.product)&&(!flt.channel||f.ch===flt.channel);}
+function companyTotals(M,flt){
+  const t=new Map();
+  for(const f of M.facts){if(!matchPC(f,flt))continue;const o=t.get(f.co)||{m:0,rows:0};o.m+=f.m;o.rows++;t.set(f.co,o);}
+  const out=new Map();for(const [k,o] of t) out.set(k,{v:o.m/M.scale,rows:o.rows});out.plan=planMap(M,flt);return out;
+}
+/* Tỷ lệ so với kế hoạch: phí (theo bộ lọc) ÷ kế hoạch tháng tổng của công ty × 100.
+   Không lọc nhóm/kênh: đây là % đạt kế hoạch. Có lọc: là phần đóng góp của nhóm/kênh vào % đạt kế hoạch.
+   Mốc của một tập công ty = tổng phí ÷ tổng kế hoạch (công ty lớn không bị tính ngang công ty nhỏ). */
+let SPLIT_PLAN=false;   // true khi đã có kế hoạch chia theo kênh và nghiệp vụ (hiện là giả lập): bộ lọc so trên kế hoạch riêng
+function isSliced(flt){return !!(flt&&(flt.product||flt.channel));}
+function isFiltered(flt){return isSliced(flt)&&!SPLIT_PLAN;}
+function planMap(M,flt){const S=M.pc;if(!SPLIT_PLAN||!S||!isSliced(flt))return M.target;const key=(flt.product||'')+'|'+(flt.channel||'');S._pm=S._pm||new Map();let m=S._pm.get(key);
+  if(!m){m=new Map();for(const c of S.cells){if(!matchPC(c,flt))continue;m.set(c.co,(m.get(c.co)||0)+c.plan);}S._pm.set(key,m);}return m;}
+const planWord=flt=>isSliced(flt)?'kế hoạch phân bổ mô phỏng':'kế hoạch tham chiếu';
+const moNum=M=>Number(String(M.period||'').split('-')[1]);
+function rateOf(M,ct,id){if(!ct.has(id))return null;const t=(ct.plan||M.target).get(id);return t>0?ct.get(id).v/t*100:null;}
+// Mẫu số gồm mọi công ty có kế hoạch và có dữ liệu trong kỳ; công ty không có dòng ở phần đang lọc góp 0 vào tử số.
+function rateAgg(M,ct,ids){let a=0,b=0,n=0;const pm=ct.plan||M.target;for(const id of ids){const t=pm.get(id);if(!(t>0)||!M.present.has(id))continue;a+=ct.has(id)?ct.get(id).v:0;b+=t;n++;}return n?{p:a/b*100,a,b,n}:{p:null,a:0,b:0,n:0};}
+function pts(x,d=1){if(x==null)return '—';return (x>0?'+':x<0?MINUS:'')+nf(d,d).format(Math.abs(x))+' điểm %';}
+const RATE_LONG=flt=>isFiltered(flt)?'phí phần đang lọc ÷ kế hoạch tháng của công ty':'% đạt kế hoạch tháng';
+function sumBy(M,pred,key){const t=new Map();for(const f of M.facts){if(!pred(f))continue;const k=key(f);const o=t.get(k)||{m:0,rows:0};o.m+=f.m;o.rows++;t.set(k,o);}const out=new Map();for(const [k,o] of t)out.set(k,{v:o.m/M.scale,rows:o.rows});return out;}
+function sharesOk(arr){const tot=arr.reduce((a,b)=>a+b,0);return tot>0&&arr.every(x=>x>=0)?tot:null;}
+
+/*__ANALYTICS_JS__*/
+/* ---------- Thành phần biểu đồ ---------- */
+function BarChart({items,labw,readoutDefault,avg,avgLabel,goal,goalLabel,ariaLabel,chartId}){
+  const [hot,setHot]=useState(null);
+  const vals=items.filter(i=>i.v!=null).map(i=>i.v);
+  if(avg!=null) vals.push(avg);
+  if(goal!=null) vals.push(goal);
+  const lo=Math.min(0,...vals),hi=Math.max(0,...vals);
+  const span=(hi-lo)||1;
+  const pos=v=>((v-lo)/span)*100;
+  const z=pos(0);
+  const cur=hot!=null?items.find(i=>i.key===hot):null;
+  return html`<div>
+    <ul class="bars" style=${{'--labw':labw||'150px'}} aria-label=${ariaLabel} id=${chartId}>
+      ${items.map(it=>{
+        const has=it.v!=null;
+        const left=has?Math.min(z,pos(it.v)):z, width=has?Math.abs(pos(it.v)-z):0;
+        const cls='bar'+(it.onClick?'':' static')+(it.sel?' sel':'')+(it.muted?' muted':'')+(it.child?' child':'');
+        const body=html`
+          <span class="bl">${it.label}${it.sub?html`<span class="sub">${it.sub}</span>`:null}</span>
+          <span class="track" aria-hidden="true">
+            ${has?html`<span class="fill" style=${{left:left+'%',width:Math.max(width,it.v===0?0:0.4)+'%',background:it.color||'var(--accent)'}}></span>`:null}
+            ${lo<0?html`<span class="zero" style=${{left:z+'%'}}></span>`:null}
+            ${goal!=null?html`<span class="goal-line" style=${{left:pos(goal)+'%'}}></span>`:null}
+            ${avg!=null?html`<span class="avg" style=${{left:pos(avg)+'%'}}></span>`:null}
+          </span>
+          <span class="bv">${has?it.valueText:html`<span class="nodata">Chưa có dòng phù hợp</span>`}${has&&it.pctText?html`<span class="pp">${it.pctText}</span>`:null}</span>`;
+        const evts={onMouseEnter:()=>setHot(it.key),onMouseLeave:()=>setHot(null),onFocus:()=>setHot(it.key),onBlur:()=>setHot(null)};
+        return html`<li key=${it.key}>${it.onClick
+          ?html`<button type="button" class=${cls} onClick=${it.onClick} aria-pressed=${it.sel?'true':'false'} aria-label=${it.aria} ...${evts}>${body}</button>`
+          :html`<div class=${cls} tabIndex=${it.child?-1:0} role="group" aria-label=${it.aria} ...${evts}>${body}</div>`}</li>`;
+      })}
+    </ul>
+    ${avg!=null||goal!=null?html`<div class="axisnote">${avg!=null?html`<i></i><span>${avgLabel||'Bình quân cụm'}</span>`:null}${goal!=null?html`<i class="r"></i><span>${goalLabel||'Kế hoạch 100%'}</span>`:null}</div>`:null}
+    <div class="readout" aria-live="polite">${cur?cur.readout:readoutDefault}</div>
+  </div>`;
+}
+
+/* ---------- Ứng dụng ---------- */
+const EMPTY_FLT={cluster:'',company:'',product:'',channel:''};
+const TABS=[['tq','Tổng quan','home'],['cum','Theo cụm','hex'],['ct','Theo CTTV','building'],['sp','Sản phẩm & kênh','box']];
+
+function App({M:M0,onReplaceData}){
+  // Chế độ dữ liệu: 'src' = chỉ số có nguồn (mặc định mỗi lần mở); 'sim' = kịch bản mô phỏng (thêm lớp số giả lập).
+  const [mode,setMode]=useState('sim');
+  const M=useMemo(()=>mode==='sim'&&M0.syn?M0:{...M0,syn:null},[M0,mode]);
+  const init=useMemo(()=>parseHash(M0),[M0]);
+  const [flt,setFltRaw]=useState(()=>({...EMPTY_FLT,cluster:init.name==='overview'?init.cluster:''}));
+  const [sort,setSort]=useState({by:'value',dir:'desc'});
+  const [view,setView]=useState(init);
+  const [dflt,setDflt]=useState({product:'',channel:''});
+  const [tab,setTab]=useState('tq');
+  const [srcOpen,setSrcOpen]=useState(false);
+  const [stack,setStack]=useState([]);
+  const stackRef=useRef([]);
+  const scrollMem=useRef({});
+  const srcBtn=useRef(null);
+  const E=useMemo(()=>makeEngine(M0),[M0]);
+  const [asstOpen,setAsstOpen]=useState(()=>{try{return localStorage.getItem('bic-asst-open')==='1';}catch(e){return false;}});
+  const [asstWide,setAsstWide]=useState(false);
+  const [asstReq,setAsstReq]=useState(null);
+  const asstBtn=useRef(null);
+  const [dataOpen,setDataOpen]=useState(false);const [dataFocus,setDataFocus]=useState('');const [repOpen,setRepOpen]=useState(false);
+  useEffect(()=>{const on=e=>{setDataFocus(e.detail||'');setSrcOpen(false);setDataOpen(true);};window.addEventListener('bic-open-data',on);return()=>window.removeEventListener('bic-open-data',on);},[]);
+  useEffect(()=>{document.body.classList.toggle('asst-open',asstOpen);document.body.classList.toggle('asst-wide',asstOpen&&asstWide);try{localStorage.setItem('bic-asst-open',asstOpen?'1':'0');}catch(e){}},[asstOpen,asstWide]);
+
+  // Mỗi bước đi sâu (cụm, công ty) là một mục lịch sử: nút Quay lại của trình duyệt đưa về bước trước, không rời trang.
+  const navigate=useCallback(h=>{
+    const cur=curHash();if(h===cur)return;
+    scrollMem.current[cur]=window.scrollY;
+    stackRef.current=[...stackRef.current,cur];setStack(stackRef.current);
+    location.hash=h;
+  },[]);
+  useEffect(()=>{
+    const onHash=()=>{
+      const h=curHash();const st=stackRef.current;
+      if(st.length&&st[st.length-1]===h){stackRef.current=st.slice(0,-1);setStack(stackRef.current);}
+      const r=parseHash(M);setView(r);
+      if(r.name==='overview') setFltRaw(f=>f.cluster===r.cluster?f:{...f,cluster:r.cluster,company:f.company&&M.coById.get(f.company).cl===r.cluster?f.company:''});
+      const y=scrollMem.current[h];requestAnimationFrame(()=>window.scrollTo(0,y!=null?y:0));
+    };
+    window.addEventListener('hashchange',onHash);return()=>window.removeEventListener('hashchange',onHash);
+  },[M]);
+
+  const setFlt=useCallback(n=>{setFltRaw(n);if(n.cluster!==flt.cluster)navigate(clusterHash(n.cluster));},[flt.cluster,navigate]);
+  const openCompany=useCallback(id=>{setDflt({product:flt.product,channel:flt.channel});navigate('#cong-ty-'+id);},[flt.product,flt.channel,navigate]);
+  const parentHash=view.name==='company'?clusterHash(M.coById.get(view.id).cl):flt.cluster?'#tong-quan':null;
+  const backHash=stack.length?stack[stack.length-1]:parentHash;
+  const goBack=useCallback(()=>{if(stackRef.current.length)history.back();else if(parentHash)navigate(parentHash);},[parentHash,navigate]);
+  const backLabel=backHash?'Quay lại '+hashLabel(M,backHash):null;
+  const ctxF=view.name==='company'?{product:dflt.product,channel:dflt.channel}:{product:flt.product,channel:flt.channel};
+  const ctxCo=view.name==='company'&&M.coById.has(view.id)?view.id:(flt.company||'');
+  const ctx={view:view.name,companyId:ctxCo,flt:ctxF,label:[ctxCo?M.coById.get(ctxCo).name:flt.cluster?clusterLabel(flt.cluster):'Toàn hệ thống',E.scopeLabel(ctxF)].join(' · ')};
+  const goTab=k=>{setTab(k);if(view.name==='company')navigate(flt.cluster?clusterHash(flt.cluster):'#tong-quan');else window.scrollTo(0,0);};
+  const analyze=useCallback((id,f)=>{setAsstOpen(true);setAsstReq({kind:'inv',companyId:id,flt:f,nonce:Date.now()});},[]);
+
+  const ask=useCallback(q=>{setAsstOpen(true);setAsstReq({kind:'ask',q,nonce:Date.now()});},[]);
+  useEffect(()=>{const h=e=>ask(e.detail);window.addEventListener('bic-ask',h);return()=>window.removeEventListener('bic-ask',h);},[ask]);
+  const asstTab=useCallback(t=>{setAsstOpen(true);setAsstReq({kind:'tab',tab:t,nonce:Date.now()});},[]);
+  const isCo=view.name==='company'&&M.coById.has(view.id);
+  const [navRef,navInd]=useSlide('button.on',[tab,isCo]);
+  return html`<div class="shell v19">
+    <aside class="side" aria-label="Điều hướng">
+      <div class="side-brand"><b>BIC</b><span>Bán lẻ</span></div>
+      <nav class=${'mainnav'+(navInd?' has-ind':'')} ref=${navRef} aria-label="Các phần của trang"><span class="nav-ind" aria-hidden="true" style=${slideStyle(navInd)}></span>${TABS.map(([k,l,ic])=>{const cur=isCo?k==='ct':tab===k;return html`<button type="button" key=${k} aria-current=${cur&&!isCo?'page':null} class=${cur?'on':''} onClick=${()=>goTab(k)}><span class="ni" aria-hidden="true">${DI[ic]}</span><span class="nl">${l}</span></button>`;})}</nav>
+      <div class="side-util">
+        <button type="button" onClick=${()=>setRepOpen(true)} aria-haspopup="dialog" aria-label="Xuất báo cáo tuần"><span class="ni" aria-hidden="true">${I.dl}</span><span class="nl">Báo cáo tuần</span></button>
+        <button type="button" onClick=${()=>openData('')} aria-haspopup="dialog" aria-label="Dữ liệu cần nạp"><span class="ni" aria-hidden="true">${I.info}</span><span class="nl">Dữ liệu</span></button>
+        <button type="button" ref=${srcBtn} onClick=${()=>setSrcOpen(true)} aria-haspopup="dialog" aria-label="Nguồn và đối soát"><span class="ni" aria-hidden="true">${I.doc}</span><span class="nl">Nguồn</span></button>
+      </div>
+    </aside>
+    <div class="stage">
+    <header class="topbar">
+      <div class="tb-title"><p class="tt">Dashboard theo dõi kinh doanh bán lẻ</p><p class="ts">${periodLabel(M.period)} · ${M.companies.length} công ty thành viên · ${M.clusterIds.length} cụm · bản demo nội bộ</p></div>
+      ${isCo?html`<div class="tb-co"><span class="fic" aria-hidden="true">${DI.building}</span><div><p class="l">Đang xem CTTV</p><p class="v">${M.coById.get(view.id).name} · ${clusterLabel(M.coById.get(view.id).cl)}</p></div></div>`:html`<${Filters} M=${M} flt=${flt} setFlt=${setFlt} />`}
+      <button type="button" class="btn ai" ref=${asstBtn} onClick=${()=>setAsstOpen(o=>!o)} aria-expanded=${asstOpen?'true':'false'}><span class="ni" aria-hidden="true">${DI.spark}</span><span>Trợ lý</span></button>
+    </header>
+    <${ModeBar} M=${M0} mode=${mode} setMode=${setMode} />
+    ${isCo?null:html`<${Slicers} M=${M} flt=${flt} setFlt=${setFlt} />`}
+    ${isCo
+      ?html`<${CompanyView} M=${M} id=${view.id} dflt=${dflt} setDflt=${setDflt} onBack=${goBack} backLabel=${backLabel} onNav=${navigate} onOpen=${id=>navigate('#cong-ty-'+id)} onAnalyze=${analyze} />`
+      :html`<${Overview} tab=${tab} M=${M} flt=${flt} setFlt=${setFlt} sort=${sort} setSort=${setSort} onOpen=${openCompany} onBack=${flt.cluster?goBack:null} backLabel=${backLabel} onAsk=${ask} onAsstTab=${asstTab} goTab=${goTab} ctxCo=${ctxCo} setMode=${setMode} />`}
+    <p class="foot">Bản demo nội bộ, dựng trên dữ liệu tổng hợp BIC cung cấp cho ${periodLabel(M.period)}. Phí theo quy ước demo, chưa phải doanh thu chính thức. Không phải hệ thống chính thức của BIC.</p>
+    </div>
+    <${Assistant} E=${E} ctx=${ctx} open=${asstOpen} onClose=${()=>{setAsstOpen(false);requestAnimationFrame(()=>asstBtn.current&&asstBtn.current.focus());}} wide=${asstWide} setWide=${setAsstWide} req=${asstReq} />
+    <${DataDrawer} M=${M} open=${dataOpen} focus=${dataFocus} onClose=${()=>setDataOpen(false)} />
+    <${WeeklyModal} M=${M0} E=${E} open=${repOpen} onClose=${()=>setRepOpen(false)} flt=${view.name==='company'?{...EMPTY_FLT,company:view.id,...dflt}:flt} />
+    <${SourceDrawer} M=${M} open=${srcOpen} onClose=${()=>{setSrcOpen(false);requestAnimationFrame(()=>srcBtn.current&&srcBtn.current.focus());}} flt=${view.name==='company'?{...EMPTY_FLT,company:view.id,...dflt}:flt} onReplaceData=${onReplaceData} />
+  </div>`;
+}
+const curHash=()=>location.hash&&location.hash!=='#'?location.hash:'#tong-quan';
+const clusterHash=cl=>cl?'#cum-'+String(cl).toLowerCase():'#tong-quan';
+function parseHash(M){
+  const h=location.hash||'';let m=/^#cong-ty-([A-Za-z0-9-]+)$/.exec(h);
+  if(m&&M.coById.has(m[1]))return {name:'company',id:m[1]};
+  m=/^#cum-([A-Za-z0-9-]+)$/.exec(h);
+  if(m){const id=M.clusterIds.find(c=>c.toLowerCase()===m[1].toLowerCase());if(id)return {name:'overview',cluster:id};}
+  return {name:'overview',cluster:''};
+}
+function hashLabel(M,h){
+  let m=/^#cong-ty-(.+)$/.exec(h);if(m&&M.coById.has(m[1]))return M.coById.get(m[1]).name;
+  m=/^#cum-(.+)$/.exec(h);if(m){const id=M.clusterIds.find(c=>c.toLowerCase()===m[1]);if(id)return clusterLabel(id);}
+  return 'toàn hệ thống';
+}
+
+/* ---------- Bộ lọc ---------- */
+function Filters({M,flt,setFlt,compact}){
+  const set=(k,v)=>{
+    const n={...flt,[k]:v};
+    if(k==='cluster'&&n.company&&M.coById.get(n.company).cl!==v&&v) n.company='';
+    if(k==='product'&&n.channel&&v&&!M.channelsByProduct[v].has(n.channel)) n.channel='';
+    setFlt(n);
+  };
+  const cos=M.companies.filter(c=>!flt.cluster||c.cl===flt.cluster).slice().sort((a,b)=>a.name.localeCompare(b.name,'vi'));
+  const chans=flt.product?[...M.channelsByProduct[flt.product]].sort((a,b)=>a.localeCompare(b,'vi')):M.allChannels;
+  const dirty=compact?(flt.product||flt.channel):(flt.cluster||flt.company||flt.product||flt.channel);
+  const reset=()=>setFlt(compact?{...flt,product:'',channel:''}:EMPTY_FLT);
+  return html`<section class=${'filters'+(compact?' compact':'')} aria-label="Bộ lọc">
+    <div class="row">
+      ${compact?null:html`
+      <div class="field"><span class="fic" aria-hidden="true">${DI.hex}</span><label for="f-cluster">Phạm vi</label>
+        <select id="f-cluster" class=${flt.cluster?'active':''} value=${flt.cluster} onChange=${e=>set('cluster',e.target.value)}>
+          <option value="">Toàn hệ thống · 10 cụm</option>
+          ${M.clusterIds.map(id=>html`<option key=${id} value=${id}>${clusterLabel(id)} · ${M.companies.filter(c=>c.cl===id).length} công ty</option>`)}
+        </select></div>
+      <div class="field"><span class="fic" aria-hidden="true">${DI.building}</span><label for="f-company">CTTV</label>
+        <select id="f-company" class=${flt.company?'active':''} value=${flt.company} onChange=${e=>{const v=e.target.value;const n={...flt,company:v};if(v)n.cluster=M.coById.get(v).cl;setFlt(n);}}>
+          <option value="">${flt.cluster?'Tất cả công ty trong '+clusterLabel(flt.cluster):'Tất cả 38 công ty'}</option>
+          ${cos.map(c=>html`<option key=${c.id} value=${c.id}>${c.name}</option>`)}
+        </select></div>`}
+      ${compact?html`
+      <div class="field">${compact?null:html`<span class="fic" aria-hidden="true">${DI.box}</span>`}<label for=${compact?'d-product':'f-product'}>${compact?'Nhóm sản phẩm':'Sản phẩm'}</label>
+        <select id=${compact?'d-product':'f-product'} class=${flt.product?'active':''} value=${flt.product} onChange=${e=>set('product',e.target.value)}>
+          <option value="">Tất cả 3 nhóm</option>
+          ${M.products.map(p=>html`<option key=${p.id} value=${p.id}>${p.name}</option>`)}
+        </select></div>
+      <div class="field">${compact?null:html`<span class="fic" aria-hidden="true">${DI.share}</span>`}<label for=${compact?'d-channel':'f-channel'}>Kênh khai thác</label>
+        <select id=${compact?'d-channel':'f-channel'} class=${flt.channel?'active':''} value=${flt.channel} onChange=${e=>set('channel',e.target.value)}>
+          <option value="">Tất cả kênh</option>
+          ${chans.map(c=>html`<option key=${c} value=${c}>${c}</option>`)}
+        </select></div>
+      `:null}
+      <div class="reset"><button type="button" class="btn" onClick=${reset} disabled=${!dirty}>${compact?'Đặt lại':'Xóa tất cả bộ lọc'}</button></div>
+    </div>
+    ${compact?html`<${ActiveChips} M=${M} flt=${flt} setFlt=${setFlt} compact=${compact} />`:null}
+  </section>`;
+}
+function ActiveChips({M,flt,setFlt,compact}){
+  const act=[];
+  if(!compact&&flt.cluster) act.push({t:clusterLabel(flt.cluster),clear:()=>setFlt({...flt,cluster:'',company:''})});
+  if(!compact&&flt.company) act.push({t:M.coById.get(flt.company).name,clear:()=>setFlt({...flt,company:''})});
+  if(flt.product) act.push({t:M.prodName[flt.product],clear:()=>setFlt({...flt,product:''})});
+  if(flt.channel) act.push({t:'Kênh '+flt.channel,clear:()=>setFlt({...flt,channel:''})});
+  if(!act.length) return html`<p class="scope-row">Đang xem: <strong>${scopeText(M,flt,compact)}</strong></p>`;
+  return html`<div class="scope-row" role="group" aria-label="Bộ lọc đang áp dụng"><span>Đang lọc ${act.length} điều kiện:</span>
+    ${act.map((a,i)=>html`<button type="button" key=${i} class="fchip" onClick=${a.clear} aria-label=${'Bỏ lọc '+a.t}><span class="pill">${a.t}${I.close}</span></button>`)}
+    <span>· ${periodLabel(M.period)}</span></div>`;
+}
+function scopeText(M,flt,compact){
+  const a=[];
+  if(!compact) a.push(flt.company?M.coById.get(flt.company).name:flt.cluster?clusterLabel(flt.cluster):'Toàn hệ thống');
+  a.push(flt.product?M.prodName[flt.product]:'tất cả nhóm sản phẩm');
+  a.push(flt.channel?'kênh '+flt.channel:'tất cả kênh');
+  a.push(periodLabel(M.period));
+  return a.join(' · ');
+}
+
+/* ---------- Màn hình tổng quan ---------- */
+function Overview({tab,M,flt,setFlt,sort,setSort,onOpen,onBack,backLabel,onAsk,onAsstTab,goTab,ctxCo,setMode}){
+  const ct=useMemo(()=>companyTotals(M,flt),[M,flt.product,flt.channel]);
+  const inScope=c=>(!flt.cluster||c.cl===flt.cluster)&&(!flt.company||c.id===flt.company);
+  const scopeCos=M.companies.filter(inScope);
+  const withData=scopeCos.filter(c=>ct.has(c.id));
+  const total=withData.reduce((a,c)=>a+ct.get(c.id).v,0);
+  const scopeName=flt.company?M.coById.get(flt.company).name:flt.cluster?clusterLabel(flt.cluster):'Toàn hệ thống';
+  const sliceTxt=isSliced(flt)?' · '+[flt.product?M.prodName[flt.product]:null,flt.channel?'kênh '+flt.channel:null].filter(Boolean).join(' · '):'';
+
+  // cơ cấu theo nhóm: bỏ bộ lọc nhóm để thấy đủ 3 nhóm, nhóm đang lọc được đánh dấu
+  const byProd=useMemo(()=>sumBy(M,f=>(!flt.channel||f.ch===flt.channel)&&inScope(M.coById.get(f.co)),f=>f.p),[M,flt]);
+  const bySg=useMemo(()=>sumBy(M,f=>f.p==='CN'&&(!flt.channel||f.ch===flt.channel)&&inScope(M.coById.get(f.co)),f=>f.sg||'(không phân nhóm)'),[M,flt]);
+  const prodVals=M.products.map(p=>byProd.has(p.id)?byProd.get(p.id).v:null);
+  const prodTot=sharesOk(prodVals.map(v=>v||0));
+  const prodSum=prodVals.reduce((a,b)=>a+(b||0),0);
+
+  // biểu đồ thứ hai: so theo tỷ lệ với kế hoạch, không so số tiền
+  const filtered=isFiltered(flt);
+  const clusterMode=!flt.cluster;
+  const sysR=rateAgg(M,ct,M.companies.map(c=>c.id));
+  const scopeR=rateAgg(M,ct,withData.map(c=>c.id));
+  const lvlN={ok:0,warn:0,bad:0};if(!filtered)for(const c of withData){const l=lvlOf(rateOf(M,ct,c.id));if(l)lvlN[l]++;}
+  const colorOf=p=>filtered?'var(--accent)':(LVL[lvlOf(p)]||{fill:'var(--neutral-bar)'}).fill;
+  let secItems,secTitle,secLede,secAvg=null,secAvgLabel='',secRef=filtered?null:PLAN_FULL;
+  if(clusterMode){
+    const rows=M.clusterIds.map(id=>{const ids=M.companies.filter(c=>c.cl===id).map(c=>c.id);return {id,n:ids.length,nd:ids.filter(i=>ct.has(i)).length,...rateAgg(M,ct,ids)};});
+    rows.sort((a,b)=>(b.p??-Infinity)-(a.p??-Infinity));
+    secTitle='% so với '+planWord(flt)+' theo cụm';
+    secLede='Mỗi cụm = tổng phí của cụm ÷ tổng kế hoạch tháng của cụm, nên cụm đông công ty không được lợi. Dòng phụ: phí / kế hoạch. Bấm một cụm để xem các công ty trong cụm.';
+    secAvg=sysR.p;secAvgLabel='Toàn hệ thống '+(sysR.p!=null?pct(sysR.p):'—');
+    secItems=rows.map(r=>({key:r.id,label:clusterLabel(r.id),sub:r.p!=null?moneyShort(r.a)+' / '+moneyShort(r.b):r.n+' công ty',v:r.p,valueText:r.p!=null?pct(r.p):'',color:colorOf(r.p),
+      onClick:()=>setFlt({...flt,cluster:r.id,company:''}),
+      aria:clusterLabel(r.id)+', '+(r.p!=null?pct(r.p)+' so với kế hoạch tháng':'chưa có dòng phù hợp')+'. Bấm để lọc cụm này.',
+      readout:html`<b>${clusterLabel(r.id)}</b> · ${r.p!=null?html`phí ${vnd(r.a)} ÷ kế hoạch ${vnd(r.b)} = <b>${pct(r.p)}</b>`:'Chưa có dòng phù hợp'} · ${r.nd}/${r.n} công ty có dữ liệu`}));
+  } else {
+    const cos=M.companies.filter(c=>c.cl===flt.cluster);
+    const cr=rateAgg(M,ct,cos.map(c=>c.id));
+    const rows=cos.map(c=>({c,p:rateOf(M,ct,c.id),v:ct.has(c.id)?ct.get(c.id).v:null,t:(ct.plan||M.target).get(c.id)})).sort((a,b)=>(b.p??-Infinity)-(a.p??-Infinity));
+    secTitle='% so với '+planWord(flt)+' · '+clusterLabel(flt.cluster);
+    secLede='Mỗi công ty so với kế hoạch tháng của chính nó. Đường đứt nét là cả cụm (tổng phí ÷ tổng kế hoạch)'+(filtered?'.':', đường liền là 100% kế hoạch.')+' Bấm một công ty để mở chi tiết.';
+    secAvg=cr.p;secAvgLabel='Cả cụm '+(cr.p!=null?pct(cr.p):'—');
+    secItems=rows.map(r=>({key:r.c.id,label:r.c.name.replace(/^BIC /,''),sub:r.v!=null&&r.t?moneyShort(r.v)+' / '+moneyShort(r.t):'',v:r.p,valueText:r.p!=null?pct(r.p):'',color:colorOf(r.p),muted:!!flt.company&&flt.company!==r.c.id,sel:flt.company===r.c.id,
+      onClick:()=>onOpen(r.c.id),
+      aria:r.c.name+', '+(r.p!=null?pct(r.p)+' so với kế hoạch tháng':'chưa có dòng phù hợp')+'. Bấm để mở chi tiết.',
+      readout:html`<b>${r.c.name}</b> · ${r.p!=null?html`phí ${vnd(r.v)} ÷ kế hoạch ${vnd(r.t)} = <b>${pct(r.p)}</b>${cr.p!=null?html` · so với cả cụm <b>${pts(r.p-cr.p)}</b>`:null}`:'Chưa có dòng phù hợp'}`}));
+  }
+
+  const prodItems=M.products.map((p,i)=>{const v=prodVals[i];return {key:p.id,label:p.name,v,valueText:v!=null?moneyShort(v):'',pctText:v!=null&&prodTot?pct(v/prodTot*100):'',
+    color:PCOLOR[p.id],sel:flt.product===p.id,muted:!!flt.product&&flt.product!==p.id,
+    onClick:()=>setFlt({...flt,product:flt.product===p.id?'':p.id,channel:flt.channel&&flt.product!==p.id&&!M.channelsByProduct[p.id].has(flt.channel)?'':flt.channel}),
+    aria:p.name+', '+(v!=null?money(v):'chưa có dòng phù hợp')+(flt.product===p.id?'. Đang lọc, bấm để bỏ lọc.':'. Bấm để lọc nhóm này.'),
+    readout:html`<b>${p.name}</b> · ${v!=null?vnd(v):'Chưa có dòng phù hợp'}${v!=null&&prodTot?' · '+pct(v/prodTot*100)+' tổng phạm vi':''}`};});
+  const sgItems=[...bySg.entries()].sort((a,b)=>b[1].v-a[1].v).map(([k,o])=>({key:'sg-'+k,label:k,v:o.v,valueText:moneyShort(o.v),color:'var(--p-cn)',child:true,muted:!!flt.product&&flt.product!=='CN',
+    aria:'Con người, phân nhóm '+k+', '+money(o.v),readout:html`<b>Con người · ${k}</b> · ${vnd(o.v)}`}));
+
+  // ----- Bản 19: dữ liệu cho các thẻ của trang Tổng quan -----
+  const byChan=useMemo(()=>sumBy(M,f=>(!flt.product||f.p===flt.product)&&inScope(M.coById.get(f.co)),f=>f.ch),[M,flt]);
+  const chanAll=[...byChan.entries()].filter(x=>!HIDE_CH.has(x[0])).sort((a,b)=>b[1].v-a[1].v);
+  // Kênh ẩn vẫn nằm trong tổng phí: giữ thành một phần dư riêng để tỷ trọng cộng khớp tổng.
+  const hidV=[...byChan.entries()].filter(x=>HIDE_CH.has(x[0])).reduce((a,x)=>a+x[1].v,0);const chanTot=sharesOk([...chanAll.map(x=>x[1].v),hidV]);
+  const CH_COL=['#0B7A75','#1C9A8F','#3FB3A2','#66C5B4','#8FD3C6','#B3DFD6','#CFE9E3'];
+  const chanItems=chanAll.map(([k,o],i)=>({key:k,label:k,v:o.v,valueText:moneyShort(o.v),pctText:chanTot?pct(o.v/chanTot*100):'',color:CH_COL[Math.min(i,CH_COL.length-1)],sel:flt.channel===k,muted:!!flt.channel&&flt.channel!==k,
+    onClick:()=>setFlt({...flt,channel:flt.channel===k?'':k}),aria:'Kênh '+k+', '+money(o.v)+(flt.channel===k?'. Đang lọc, bấm để bỏ lọc.':'. Bấm để lọc kênh này.')}));
+  const hidItem=hidV?{key:'__hid',label:'Kênh ẩn, vẫn tính trong tổng',v:hidV,valueText:moneyShort(hidV),pctText:chanTot?pct(hidV/chanTot*100,2):'',color:'#C5CFCD',hid:true,aria:'Kênh ẩn vẫn tính trong tổng: '+money(hidV)}:null;
+  const chanFull=hidItem&&!flt.channel?[...chanItems,hidItem]:chanItems;const chanVis=chanAll.reduce((a,x)=>a+x[1].v,0);
+  let tblRows,tblTotal,tblHead;
+  if(clusterMode){
+    tblHead='Cụm';
+    tblRows=M.clusterIds.map(id=>{const r=rateAgg(M,ct,M.companies.filter(c=>c.cl===id).map(c=>c.id));return {key:id,label:clusterLabel(id),...r,onClick:()=>setFlt({...flt,cluster:id,company:''}),aria:clusterLabel(id)+(r.p!=null?', '+pct(r.p)+' kế hoạch tháng':'')+'. Bấm để lọc cụm này.'};});
+    tblTotal={label:'Toàn hệ thống',...sysR};
+  } else {
+    tblHead='CTTV';const cos=M.companies.filter(c=>c.cl===flt.cluster);
+    tblRows=cos.map(c=>{const p=rateOf(M,ct,c.id);return {key:c.id,label:c.name.replace(/^BIC /,''),p,a:ct.has(c.id)?ct.get(c.id).v:0,b:(ct.plan||M.target).get(c.id)||0,sel:flt.company===c.id,onClick:()=>onOpen(c.id),aria:c.name+(p!=null?', '+pct(p)+' kế hoạch tháng':'')+'. Bấm để mở chi tiết.'};}).sort((x,y)=>(y.p??-Infinity)-(x.p??-Infinity));
+    tblTotal={label:'Cả '+clusterLabel(flt.cluster).toLowerCase(),...rateAgg(M,ct,cos.map(c=>c.id))};
+  }
+  const rk=withData.map(c=>({c,p:rateOf(M,ct,c.id)})).filter(r=>r.p!=null).sort((a,b)=>b.p-a.p).map((r,i)=>({...r,rank:i+1,l:filtered?null:lvlOf(r.p)}));
+  const rkSplit=rk.length>=8;
+  const donutItems=prodItems.map(x=>({...x,valueText:x.v!=null?moneyShort(x.v):''}));
+  const prodChan=useMemo(()=>sumBy(M,f=>inScope(M.coById.get(f.co)),f=>f.p+'|'+f.ch),[M,flt.cluster,flt.company]);
+  const prodRows=M.products.map(p=>{const chs=[...prodChan.entries()].filter(([k])=>k.split('|')[0]===p.id).map(([k,o])=>({ch:k.split('|')[1],v:o.v,rows:o.rows})).sort((a,b)=>b.v-a.v);const v=chs.reduce((a,x)=>a+x.v,0);return {p,v,chs:chs.filter(x=>!HIDE_CH.has(x.ch)),rows:chs.reduce((a,x)=>a+x.rows,0)};});
+  const prodRowsTot=prodRows.reduce((a,r)=>a+r.v,0);
+  const coName=M.coById.has(ctxCo)?M.coById.get(ctxCo).name:(rk.length?rk[rk.length-1].c.name:M.companies[0].name);
+  const up=total-scopeR.b;
+  const wkPred=useCallback(f=>matchPC(f,flt)&&inScope(M.coById.get(f.co)),[M,flt]);
+  const totalT=useTween(withData.length?total:null);const rateT=useTween(scopeR.p);
+  const [asOf,setAsOf]=useState(M.pc?M.pc.asOfDefault:0);
+  const pw=planWord(flt),mo=moNum(M);
+  const rated=withData.map(c=>rateOf(M,ct,c.id)).filter(p=>p!=null);const nRated=rated.length,nFull=rated.filter(p=>p>=PLAN_FULL).length;
+  const octS=((M.raw.plan_reference_2026||{}).source_monthly_schedule||[]).find(r=>r.month===M.period);
+
+  return html`<main class=${'t-'+tab}>
+    <div class="verdict">
+      <div class="vd-main">
+        ${flt.cluster?html`<nav aria-label="Vị trí"><ol class="crumbs">
+          <li><button type="button" class="link" onClick=${()=>setFlt({...flt,cluster:'',company:''})}>Toàn hệ thống</button></li>
+          <li>${I.chev}<span aria-current="page">${clusterLabel(flt.cluster)}</span></li></ol></nav>`:null}
+        <h1 key=${scopeName+sliceTxt}>${!withData.length?'Chưa có dòng dữ liệu phù hợp với bộ lọc':scopeR.p==null?scopeName+' · '+periodLabel(M.period):html`${flt.cluster||flt.company||sliceTxt?scopeName+sliceTxt+': phí':'Phí'} tạm tính tháng ${mo} bằng <span class=${'num '+(lvlOf(scopeR.p)||'')}>${pct(scopeR.p)}</span> ${pw}`}</h1>
+        ${scopeR.p!=null?html`<p class="vd-basis">${isSliced(flt)?html`<${IllTag} /> <b>${money(scopeR.b)}</b> · chia từ kế hoạch tham chiếu của từng CTTV theo tỷ trọng phí từng mảng · không phải kế hoạch BIC giao`
+          :html`Kế hoạch tham chiếu <b>${tyNum(scopeR.b)} tỷ</b> · cộng ${scopeR.n} CTTV · chờ xác nhận${!flt.cluster&&!flt.company&&octS&&Math.abs(octS.target_vnd-scopeR.b)>1e6?html` · <span class="mut">theo lịch phân khai toàn hệ thống ${tyNum(octS.target_vnd)} tỷ thì bằng ${pct(total/octS.target_vnd*100)}</span>`:null}`}</p>`:null}
+      </div>
+      <${ActiveChips} M=${M} flt=${flt} setFlt=${setFlt} />
+      ${onBack&&backLabel?html`<button type="button" class="btn back" onClick=${onBack}>${I.back}<span>${backLabel}</span></button>`:null}
+    </div>
+
+    <div class="pane" key=${tab}>
+    ${tab==='tq'?html`
+    <section class="kpirow k3" aria-label="Chỉ số chính">
+      <${Kpi} icon=${DI.coins} label=${"Phí tạm tính "+periodLabel(M.period).toLowerCase()}>
+        ${withData.length?html`<p class="kval">${tyNum(totalT??total)}<small>tỷ đồng</small></p><p class="ks">${vnd(total)} · phạm vi bán lẻ đã nạp <${SrcTag} /></p>`:html`<p class="kval">—</p>`}<//>
+      <${Kpi} icon=${DI.target} label=${'% so với '+pw}>
+        ${scopeR.p!=null?html`<p class=${'kval '+(lvlOf(scopeR.p)||'')}>${pct(rateT??scopeR.p)}</p>
+          <div class="kbar" aria-hidden="true"><i class=${lvlOf(scopeR.p)||''} style=${{width:Math.min(100,scopeR.p/Math.max(PLAN_FULL,scopeR.p)*100)+'%'}}></i><b style=${{left:PLAN_FULL/Math.max(PLAN_FULL,scopeR.p)*100+'%'}}></b></div>
+          <p class="ks">${isSliced(flt)?html`<${IllTag} /> `:'KH tham chiếu '}${moneyShort(scopeR.b)}${up>=0?' · vượt '+moneyShort(up):' · chưa đạt, thiếu '+moneyShort(-up)}</p>`:html`<p class="kval">—</p><p class="ks">Chưa có kế hoạch trong tệp</p>`}<//>
+      <${Kpi} icon=${DI.building} label="CTTV đạt kế hoạch (từ 100%)">
+        ${nRated?html`<p class="kval">${nFull}<small>/ ${nRated} CTTV</small></p>
+          <div class="split" role="img" aria-label=${lvlN.ok+' CTTV trên '+LVL_HI+'%, '+lvlN.warn+' CTTV từ '+LVL_LO+' đến '+LVL_HI+'%, '+lvlN.bad+' CTTV dưới '+LVL_LO+'%'}>${['ok','warn','bad'].map(l=>lvlN[l]?html`<span key=${l} class=${'sg '+l} style=${{flexGrow:lvlN[l]}}><b>${lvlN[l]}</b></span>`:null)}</div>
+          <p class="ks"><span class="lg ok">${lvlN.ok} CTTV trên ${LVL_HI}%</span><span class="lg warn">${LVL_LO}–${LVL_HI}%</span><span class="lg bad">dưới ${LVL_LO}%</span>${isSliced(flt)?html` <${IllTag} />`:null}</p>`
+          :html`<p class="kval">—</p><p class="ks">Chưa có CTTV đủ phí và kế hoạch</p>`}<//>
+    </section>
+    ${M.syn?html`<div class="dgrid"><${TrendHero} M=${M} flt=${flt} setFlt=${setFlt} D=${asOf} setD=${setAsOf} onOpen=${onOpen} inScope=${inScope} scopeName=${scopeName+sliceTxt} /></div>`
+    :html`<div class="dgrid first">
+      <${Card} id="h-first" cls="d8" icon=${DI.bars} title=${(clusterMode?'% so với '+pw+' theo cụm':'% so với '+pw+' · '+clusterLabel(flt.cluster))+sliceTxt}
+        right=${html`<${SrcTag} on=${true} /><button type="button" class="hbtn" onClick=${()=>goTab('cum')}>Theo cụm${I.chev}</button>`}>
+        <${RateCols} items=${secItems} note=${(clusterMode?'Mỗi cột = tổng phí tháng của cụm ÷ tổng kế hoạch của cụm. Bấm một cột để xem các CTTV trong cụm. ':'Mỗi cột = phí tháng của CTTV ÷ kế hoạch của chính CTTV. Bấm một cột để mở chi tiết. ')+(secAvg!=null?secAvgLabel+'.':'')} /><//>
+      <${Card} id="h-low" cls="d4" icon=${DI.list} title="Cần xem trước"><${LowList} M=${M} rk=${rk} ct=${ct} onOpen=${onOpen} pw=${pw} /><//>
+    </div>`}
+
+    <div class="dgrid">
+      ${M.syn?null:html`<${SimCta} M=${M} onSim=${()=>{setMode('sim');window.scrollTo(0,0);}} />`}
+      <${Card} id="h-lvl" cls="d12" icon=${DI.building} title=${'CTTV theo % so với '+pw}
+        right=${html`<button type="button" class="hbtn" onClick=${()=>goTab('ct')}>Tất cả${I.chev}</button>`}>
+        ${rk.length?html`<${LvlGroups} rk=${rk} onOpen=${onOpen} />`:html`<p class="empty">Chưa có CTTV nào có đủ phí và kế hoạch trong phạm vi này.</p>`}
+        <p class="cap">% = phí tạm tính tháng ÷ kế hoạch của chính CTTV${sliceTxt?' ('+sliceTxt.slice(3)+', kế hoạch phân bổ mô phỏng)':''}. Màu theo ngưỡng mô tả của BIC (xanh là lớn hơn ${LVL_HI}%); ô có dấu ✓ là đã đạt từ 100%: ${nFull}/${nRated} CTTV. Bấm một CTTV để mở chi tiết.</p><//>
+      ${!flt.company?html`<div class="d12"><${HeatmapPanel} M=${M} flt=${flt} setFlt=${setFlt} onOpen=${onOpen} compact=${true} /></div>`:null}
+
+      ${M.syn?html`<${PrevCompare} M=${M} pred=${wkPred} cls="d7 tr" scopeName=${scopeName+sliceTxt} />`:null}
+      <div class="d5 askw"><${AskCard} onAsk=${onAsk} onTab=${onAsstTab} coName=${coName} /></div>
+      <${Card} id="h-mix" cls=${(M.syn?'d12':'d7')+' mixc'} icon=${DI.box} title=${"Cơ cấu phí "+periodLabel(M.period).toLowerCase()+" theo nhóm sản phẩm và kênh"}
+        right=${html`<button type="button" class="hbtn" onClick=${()=>goTab('sp')}>Chi tiết${I.chev}</button>`}>
+        <div class="mixrow"><${MixRow} label="Nhóm sản phẩm" items=${prodItems} /><${MixRow} label="Kênh khai thác" items=${chanFull} /></div>
+        ${hidItem&&!flt.channel?html`<p class="recon"><b>Kênh ẩn vẫn tính trong tổng · ${moneyShort(hidV)}</b> (${[...HIDE_CH].join(', ')}). Các kênh hiển thị ${money(chanVis)} + kênh ẩn ${moneyShort(hidV)} = ${money(chanVis+hidV)}. Chờ BIC quyết định giữ hay loại khoản này.</p>`:null}
+        <p class="cap">% trên thanh = tỷ trọng trong tổng phí tạm tính tháng của ${scopeName.toLowerCase()==="toàn hệ thống"?"toàn hệ thống":scopeName}${flt.product?' · '+M.prodName[flt.product]:''}. Rê chuột vào một phần để xem số tiền; bấm để lọc cả trang.</p><//>
+    </div>`:null}
+    ${tab==='cum'?html`
+    ${!flt.company?html`<${HeatmapPanel} M=${M} flt=${flt} setFlt=${setFlt} onOpen=${onOpen} />`:null}
+    <div class="dgrid cumgrid">
+      <${ClusterTable} M=${M} flt=${flt} setFlt=${setFlt} onOpen=${onOpen} />
+      ${M.syn&&M.ops?html`<${Trend3Y} M=${M} flt=${flt} inScope=${inScope} scopeName=${scopeName+sliceTxt} />`:null}
+      ${!flt.product?html`<${ClusterMix} M=${M} flt=${flt} setFlt=${setFlt} />`:null}
+    </div>`:null}
+
+    ${tab==='ct'?html`<${CompanyTable} M=${M} flt=${flt} ct=${ct} sort=${sort} setSort=${setSort} onOpen=${onOpen} total=${total} withData=${withData} scopeName=${scopeName} />`:null}
+
+    ${tab==='sp'?html`<div class="dgrid">
+      <${Card} id="h-struct" cls="d5" icon=${DI.box} title="Phí tạm tính tháng theo nhóm sản phẩm">
+        <${Donut} items=${donutItems} total=${tyNum(prodSum)} unit="tỷ đồng" />
+        ${sgItems.length?html`<h3 class="sub3">Trong đó, Con người theo phân nhóm</h3>
+          <${HBars} items=${sgItems.map(x=>({...x,color:'var(--p-cn)',pctText:''}))} />
+          <p class="cap">Nhãn phân nhóm giữ đúng như trong tệp dữ liệu.</p>`:null}<//>
+      <${Card} id="h-chan" cls="d7" icon=${DI.share} title="Phí tạm tính tháng theo kênh khai thác">
+        <${HBars} items=${chanFull} />
+        ${hidItem&&!flt.channel?html`<p class="recon"><b>Kênh ẩn vẫn tính trong tổng · ${moneyShort(hidV)}</b> (${[...HIDE_CH].join(', ')}). Các kênh hiển thị ${money(chanVis)} + kênh ẩn ${moneyShort(hidV)} = ${money(chanVis+hidV)}.</p>`:null}
+        <p class="cap">${scopeName}${flt.product?' · '+M.prodName[flt.product]:''}. % = tỷ trọng trong tổng phí của phạm vi, gồm cả kênh ẩn. Bấm một kênh để lọc toàn trang.</p><//>
+      <${Card} id="h-ptab" cls="d12" icon=${DI.list} title="Bảng tổng hợp theo sản phẩm">
+        <div class="tw2"><table class="t2 wide"><thead><tr><th>Nhóm sản phẩm</th><th class="n">Phí tạm tính tháng</th><th class="n">Tỷ trọng trong tổng phí</th><th class="n">Số kênh có phí</th><th>Kênh lớn nhất</th><th class="n">Dòng tổng hợp trong tệp</th></tr></thead>
+          <tbody>${prodRows.map(r=>html`<tr key=${r.p.id}><td><span class="dot" style=${{background:PCOLOR[r.p.id]}} aria-hidden="true"></span>${r.p.name}</td><td class="n">${r.chs.length?money(r.v):'—'}</td><td class="n">${r.chs.length&&prodRowsTot>0?pct(r.v/prodRowsTot*100):'—'}</td><td class="n">${r.chs.length}</td><td>${r.chs.length?r.chs[0].ch+' · '+moneyShort(r.chs[0].v):'—'}</td><td class="n">${nf(0,0).format(r.rows)}</td></tr>`)}</tbody>
+          <tfoot><tr><td>${scopeName}</td><td class="n">${money(prodRowsTot)}</td><td class="n">100%</td><td class="n"></td><td></td><td class="n">${nf(0,0).format(prodRows.reduce((a,r)=>a+r.rows,0))}</td></tr></tfoot></table></div>
+        <p class="cap"><b>Phạm vi bảng: ${scopeName}, tất cả nghiệp vụ và kênh</b> (không theo bộ lọc sản phẩm hoặc kênh). Phí của nhóm đã gồm kênh ẩn; cột kênh chỉ đếm kênh đang hiển thị. Dòng tổng hợp là số dòng trong tệp nguồn, không phải số hợp đồng. Bồi thường thật: chờ đối soát, <button type="button" class="linkish" onClick=${()=>openData('claims')}>xem dữ liệu cần nạp</button>.</p><//>
+      <${OpsTables} M=${M} coOk=${id=>inScope(M.coById.get(id))} scopeName=${scopeName} flt=${flt} />
+    </div>`:null}
+
+    </div>
+    <details class="basis"><summary>${I.info}<span>Demo nội bộ · phí tạm tính, chưa phải doanh thu chính thức · kế hoạch tham chiếu = 10% kế hoạch năm của từng CTTV, chờ BIC xác nhận</span><span class="more-l">Cách tính</span></summary>
+      <ul><li>${PLAN_NOTE}</li>
+        <li>% so với kế hoạch tham chiếu = phí tạm tính tháng ÷ kế hoạch tháng của chính CTTV. Cụm và hệ thống = tổng phí ÷ tổng kế hoạch.</li>
+        <li>Đạt kế hoạch là từ 100% trở lên. Mức màu theo bản mô tả dashboard của BIC: xanh khi lớn hơn ${LVL_HI}%; vàng từ ${LVL_LO}% đến ${LVL_HI}%, gồm cả hai biên; đỏ khi nhỏ hơn ${LVL_LO}%. Ô xanh chưa chắc đã đạt kế hoạch.</li>
+        <li>Khi lọc nghiệp vụ hoặc kênh, tỷ lệ so trên kế hoạch phân bổ mô phỏng của lát cắt: kế hoạch tham chiếu của từng CTTV chia xuống từng mảng theo tỷ trọng phí của mảng đó, có nhiễu ngẫu nhiên. Đây không phải kế hoạch BIC giao.</li>
+        ${HIDE_CH.size?html`<li>Kênh ${[...HIDE_CH].join(', ')} được ẩn khỏi các bảng theo kênh theo yêu cầu, nhưng số phí của kênh vẫn nằm trong mọi tổng. Chưa gộp vào kênh khác.</li>`:null}</ul></details>
+  </main>`;
+}
+
+function Narrative({M,flt,ct,total,withData,scopeName}){
+  const P=periodLabel(M.period).toLowerCase();
+  const filtered=isFiltered(flt);
+  if(!withData.length) return html`<p class="say">Phạm vi đang xem chưa có dòng dữ liệu phù hợp với bộ lọc. Đổi nhóm sản phẩm hoặc kênh để xem tiếp.</p>`;
+  if(flt.company){
+    const c=M.coById.get(flt.company);const cr=rateAgg(M,ct,M.companies.filter(x=>x.cl===c.cl).map(x=>x.id));
+    return html`<${CompanySentence} M=${M} c=${c} ct=${ct} cr=${cr} flt=${flt} />`;
+  }
+  const ratio=r=>filtered?html`bằng <b>${pct(r.p)}</b> kế hoạch tháng`:html`đạt <b>${pct(r.p)}</b> kế hoạch tháng`;
+  if(flt.cluster){
+    const rows=withData.map(c=>({c,p:rateOf(M,ct,c.id)})).filter(r=>r.p!=null).sort((a,b)=>b.p-a.p);
+    const cr=rateAgg(M,ct,withData.map(c=>c.id));
+    if(!rows.length) return html`<p class="say">Các công ty trong ${scopeName} chưa có kế hoạch trong tệp, nên chưa tính được tỷ lệ.</p>`;
+    const top=rows[0],low=rows[rows.length-1];
+    return html`<p class="say">Trong ${P}, phí tạm tính${filtered?' của phần đang lọc':''} ở <b>${scopeName}</b> là <b>${money(cr.a)}</b>, ${ratio(cr)} của cả cụm (${money(cr.b)}). ${top.c.name} cao nhất với <b>${pct(top.p)}</b>. ${low.c.name} thấp nhất với <b>${pct(low.p)}</b>, ${low.p<cr.p?'thấp hơn':'cao hơn'} cả cụm <b>${nf(1,1).format(Math.abs(low.p-cr.p))} điểm %</b>.</p>
+      <ul class="checks"><li>${I.search}<span>Việc cần kiểm tra: mở chi tiết ${low.c.name} để xem phần thiếu nằm ở nhóm sản phẩm và kênh nào, trước khi kết luận nguyên nhân. Kế hoạch tháng đang lấy 10% kế hoạch năm, chưa tính mùa vụ.</span></li></ul>`;
+  }
+  const cl=M.clusterIds.map(id=>({id,...rateAgg(M,ct,M.companies.filter(c=>c.cl===id).map(c=>c.id))})).filter(x=>x.p!=null).sort((a,b)=>b.p-a.p);
+  const sr=rateAgg(M,ct,withData.map(c=>c.id));
+  const under=withData.filter(c=>{const p=rateOf(M,ct,c.id);return p!=null&&p<PLAN_FULL;}).length;
+  return html`<p class="say">Trong ${P}, phí tạm tính ${filtered?'theo bộ lọc đang chọn':'toàn hệ thống'} là <b>${money(total)}</b>${sr.p!=null?html`, ${ratio(sr)} (${money(sr.b)})`:null}. ${!filtered?html`<b>${under}/${withData.length}</b> công ty chưa đạt kế hoạch. `:null}${cl.length?html`${clusterLabel(cl[0].id)} có tỷ lệ cao nhất với <b>${pct(cl[0].p)}</b>, ${clusterLabel(cl[cl.length-1].id)} thấp nhất với <b>${pct(cl[cl.length-1].p)}</b>.`:null}</p>`;
+}
+function CompanySentence({M,c,ct,cr,flt}){
+  const filtered=isFiltered(flt);
+  const v=ct.get(c.id).v;const t=(ct.plan||M.target).get(c.id);const p=rateOf(M,ct,c.id);
+  const byP=sumBy(M,f=>f.co===c.id&&matchPC(f,flt),f=>f.p);
+  const top=[...byP.entries()].sort((a,b)=>b[1].v-a[1].v)[0];
+  const P=periodLabel(M.period).toLowerCase();
+  const d=p!=null&&cr&&cr.p!=null?p-cr.p:null;
+  return html`<p class="say">Trong ${P}, phí tạm tính của <b>${c.name}</b>${filtered?' ở phần đang lọc':''} là <b>${money(v)}</b>${p!=null?html`, bằng <b>${pct(p)}</b> ${isSliced(flt)?'kế hoạch phân bổ mô phỏng của lát cắt':'kế hoạch tham chiếu của công ty'} (${money(t)})`:html`; công ty chưa có kế hoạch trong tệp`}${d!=null?html`, ${d<0?'thấp hơn':d>0?'cao hơn':'bằng'} mức của cả ${clusterLabel(c.cl)} (${pct(cr.p)})${d!==0?html` <b>${nf(1,1).format(Math.abs(d))} điểm %</b>`:null}`:null}. ${p!=null&&p<PLAN_FULL?html`Chưa đạt, còn thiếu <b>${money(t-v)}</b>. `:null}${top&&!flt.product?html`Nhóm đóng góp lớn nhất của công ty là <b>${M.prodName[top[0]]}</b>, với <b>${money(top[1].v)}</b>.`:null}</p>`;
+}
+
+function CompanyTable({M,flt,ct,sort,setSort,onOpen,total,withData,scopeName}){
+  const filtered=isFiltered(flt);
+  const clR=useMemo(()=>{const m=new Map();for(const id of M.clusterIds){m.set(id,rateAgg(M,ct,M.companies.filter(c=>c.cl===id).map(c=>c.id)));}return m;},[M,ct]);
+  const rankIn=useMemo(()=>{const m=new Map();for(const id of M.clusterIds){const r=M.companies.filter(c=>c.cl===id&&rateOf(M,ct,c.id)!=null).sort((a,b)=>rateOf(M,ct,b.id)-rateOf(M,ct,a.id));r.forEach((c,i)=>m.set(c.id,{i:i+1,n:r.length}));}return m;},[M,ct]);
+  let rows=M.companies.filter(c=>(!flt.cluster||c.cl===flt.cluster)&&(!flt.company||c.id===flt.company)).map(c=>{
+    const v=ct.has(c.id)?ct.get(c.id).v:null;const t=(ct.plan||M.target).get(c.id)||null;const p=rateOf(M,ct,c.id);const cr=clR.get(c.cl);
+    return {c,v,t,p,cr,d:p!=null&&cr.p!=null?p-cr.p:null,l:filtered?null:lvlOf(p)};
+  });
+  const key=r=>sort.by==='value'?r.p:r.d;
+  const maxP=Math.max(PLAN_FULL,...rows.map(r=>r.p||0));
+  const maxD=Math.max(...rows.map(r=>Math.abs(r.d||0)))||1;
+  rows.sort((a,b)=>{const ka=key(a),kb=key(b);if(ka==null&&kb==null)return a.c.name.localeCompare(b.c.name,'vi');if(ka==null)return 1;if(kb==null)return -1;return sort.dir==='desc'?kb-ka:ka-kb;});
+  const rateHead=filtered?'Phí phần lọc ÷ kế hoạch':'% đạt kế hoạch';
+  return html`<section class="panel" style=${{marginTop:'var(--gap)'}} aria-labelledby="h-table">
+    <div class="panel-head" style=${{marginBottom:'12px'}}><div><h2 id="h-table">Kết quả theo công ty</h2><p class="lede">Mỗi công ty so với kế hoạch tháng của chính nó, rồi so tỷ lệ đó với cả cụm.</p></div></div>
+    ${flt.cluster||flt.company||!withData.length?html`<${Narrative} M=${M} flt=${flt} ct=${ct} total=${total} withData=${withData} scopeName=${scopeName} />`:null}
+    <div class="tbl-tools">
+      <span class="count"><b>${rows.length}</b> công ty · <b>${rows.filter(r=>r.v!=null).length}</b> có dữ liệu</span>
+      <div style=${{display:'flex',flexWrap:'wrap',gap:'10px'}}>
+        <div class="seg" role="group" aria-label="Sắp xếp theo">
+          <button type="button" aria-pressed=${sort.by==='value'?'true':'false'} onClick=${()=>setSort({by:'value',dir:'desc'})}>${filtered?'Theo tỷ lệ':'Theo % đạt kế hoạch'}</button>
+          <button type="button" aria-pressed=${sort.by==='dev'?'true':'false'} onClick=${()=>setSort({by:'dev',dir:'asc'})}>Theo chênh với cả cụm</button>
+        </div>
+        <button type="button" class="btn" onClick=${()=>setSort({...sort,dir:sort.dir==='desc'?'asc':'desc'})} aria-label=${'Đảo thứ tự, hiện tại '+(sort.dir==='desc'?'giảm dần':'tăng dần')}>${sort.dir==='desc'?'Giảm dần':'Tăng dần'}</button>
+      </div>
+    </div>
+    <${LvlLegend} filtered=${filtered} />
+    <div class="tablewrap" tabIndex="0" aria-label="Bảng kết quả theo công ty, cuộn được">
+      <table>
+        <thead><tr>
+          <th scope="col">Công ty</th><th scope="col">Cụm</th>
+          <th scope="col" class="n">Phí tạm tính<span class="sr"> và kế hoạch tháng</span></th>
+          <th scope="col" class="n" aria-sort=${sort.by==='value'?(sort.dir==='desc'?'descending':'ascending'):'none'}>${rateHead}</th>
+          <th scope="col" class="n">Vị trí trong cụm<span class="sr"> theo tỷ lệ</span></th>
+          <th scope="col" class="n">Cả cụm đạt (% KH tháng)</th>
+          <th scope="col" class="n" aria-sort=${sort.by==='dev'?(sort.dir==='desc'?'descending':'ascending'):'none'}>Chênh với cả cụm (điểm %)</th>
+          <th scope="col">Mức</th>
+          <th scope="col"><span class="sr">Hành động</span></th>
+        </tr></thead>
+        <tbody>${rows.map(r=>{const rk=rankIn.get(r.c.id);return html`<tr key=${r.c.id} class=${'go'+(flt.company===r.c.id?' hl':'')+(r.l?' l-'+r.l:'')} onClick=${()=>onOpen(r.c.id)}>
+          <td><span class="nm">${r.c.name}</span></td>
+          <td>${clusterLabel(r.c.cl)}</td>
+          <td class="n">${r.v!=null?html`<b>${money(r.v)}</b><span class="vnd">Kế hoạch ${r.t?money(r.t):'chưa có'}</span>`:html`<span class="empty">Chưa có dòng phù hợp</span>`}</td>
+          <td class=${'n dev'+(r.l?' '+r.l:'')}>${r.p!=null?html`<span style=${{fontSize:'17px'}}>${pct(r.p)}</span>${!filtered&&r.p<PLAN_FULL?html`<span class="rel">thiếu ${money(r.t-r.v)}</span>`:null}<span class="meter" aria-hidden="true"><i style=${{width:Math.max(0,r.p)/maxP*100+'%',background:r.l?LVL[r.l].fill:'var(--accent)'}}></i></span>`:'—'}</td>
+          <td class="n rank">${rk?html`<span class="dots" aria-hidden="true">${Array.from({length:rk.n},(_,k)=>html`<i key=${k} class=${k===rk.i-1?'on':''}></i>`)}</span><span>${rk.i}/${rk.n}</span>`:'—'}</td>
+          <td class="n" title="Tổng phí ÷ tổng kế hoạch của cả cụm">${r.cr.p!=null?pct(r.cr.p):'—'}</td>
+          <td class="n dev">${r.d!=null?html`<span class="devrow">${r.d>0?I.up:r.d<0?I.dn:null}<span>${pts(r.d)}</span></span>${r.t?html`<span class="rel" title="Chênh điểm % × kế hoạch tháng của công ty: số tiền công ty cần thêm (hoặc đang vượt) để bằng tỷ lệ của cả cụm">quy ra ${money(Math.abs(r.d)*r.t/100)}</span>`:null}
+            <span class="dbar" aria-hidden="true"><span class="mid"></span><span class="b" style=${r.d>=0?{left:'50%',width:r.d/maxD*50+'%'}:{right:'50%',width:-r.d/maxD*50+'%'}}></span></span>`:'—'}</td>
+          <td>${r.v!=null?html`<${LvlPill} l=${r.l} filtered=${filtered} />`:html`<span class="empty">—</span>`}</td>
+          <td class="n"><button type="button" class="btn sm" onClick=${e=>{e.stopPropagation();onOpen(r.c.id);}} aria-label=${'Xem chi tiết '+r.c.name}>Chi tiết${I.chev}</button></td>
+        </tr>`;})}</tbody>
+      </table>
+    </div>
+  </section>`;
+}
+
+/* ---------- Màn hình chi tiết công ty ---------- */
+function CompanyView({M,id,dflt,setDflt,onBack,backLabel,onNav,onOpen,onAnalyze}){
+  const [asOf,setAsOf]=useState(M.pc?M.pc.asOfDefault:0);
+  const c=M.coById.get(id);
+  const flt={product:dflt.product,channel:dflt.channel};
+  const ct=useMemo(()=>companyTotals(M,flt),[M,dflt.product,dflt.channel]);
+  const peers=M.companies.filter(x=>x.cl===c.cl);
+  const filtered=isFiltered(flt);
+  const clR=rateAgg(M,ct,peers.map(x=>x.id));
+  const sysR=rateAgg(M,ct,M.companies.map(x=>x.id));
+  const has=ct.has(id);const v=has?ct.get(id).v:null;const t=(ct.plan||M.target).get(id)||null;const p=rateOf(M,ct,id);
+  const l=filtered?null:lvlOf(p);const d=p!=null&&clR.p!=null?p-clR.p:null;
+  const ranked=peers.filter(x=>rateOf(M,ct,x.id)!=null).sort((a,b)=>rateOf(M,ct,b.id)-rateOf(M,ct,a.id));
+  const rank=p!=null?ranked.findIndex(x=>x.id===id)+1:null;
+  const headRef=useRef(null);
+  useEffect(()=>{headRef.current&&headRef.current.focus({preventScroll:true});},[id]);
+
+  const pred=x=>matchPC(x,flt);
+  const coP=sumBy(M,f=>f.co===id&&pred(f),f=>f.p), clP=sumBy(M,f=>M.coById.get(f.co).cl===c.cl&&pred(f),f=>f.p);
+  const coS=sumBy(M,f=>f.co===id&&f.p==='CN'&&pred(f),f=>f.sg||'(không phân nhóm)'), clS=sumBy(M,f=>M.coById.get(f.co).cl===c.cl&&f.p==='CN'&&pred(f),f=>f.sg||'(không phân nhóm)');
+  const coC=sumBy(M,f=>f.co===id&&pred(f),f=>f.ch), clC=sumBy(M,f=>M.coById.get(f.co).cl===c.cl&&pred(f),f=>f.ch);
+
+  function breakdown(coMap,clMap,keys,colorOf,labelOf,ariaPrefix){
+    const coT=sharesOk(keys.map(k=>coMap.has(k)?coMap.get(k).v:0));
+    const clT=sharesOk(keys.map(k=>clMap.has(k)?clMap.get(k).v:0));
+    return keys.map(k=>{const val=coMap.has(k)?coMap.get(k).v:null;const cv=clMap.has(k)?clMap.get(k).v:null;
+      const sh=val!=null&&coT?val/coT*100:null, csh=cv!=null&&clT?cv/clT*100:null;
+      return {key:k,label:labelOf(k),v:val,valueText:val!=null?moneyShort(val):'',pctText:sh!=null?pct(sh)+(csh!=null?' · cụm '+pct(csh):''):'',
+        color:colorOf(k),aria:ariaPrefix+labelOf(k)+', '+(val!=null?money(val):'chưa có dòng phù hợp'),
+        readout:html`<b>${labelOf(k)}</b> · ${val!=null?vnd(val):'Chưa có dòng phù hợp'}${sh!=null?' · '+pct(sh)+' của công ty':''}${csh!=null?' · '+clusterLabel(c.cl)+' '+pct(csh):''}`,sh,csh};})
+      .sort((a,b)=>(b.v??-Infinity)-(a.v??-Infinity));
+  }
+  const prodRows=breakdown(coP,clP,M.products.map(p=>p.id),k=>PCOLOR[k],k=>M.prodName[k],'Nhóm ');
+  const sgKeys=[...new Set([...coS.keys(),...clS.keys()])];
+  const sgRows=breakdown(coS,clS,sgKeys,()=>'var(--p-cn)',k=>k,'Con người, phân nhóm ');
+  const chKeys=[...new Set([...coC.keys(),...clC.keys()])].filter(k=>!HIDE_CH.has(k));
+  const chRows=breakdown(coC,clC,chKeys,()=>'var(--accent)',k=>k,'Kênh ');
+
+  // Kiểm tra tiếp: chỉ khi có bằng chứng (lệch tỷ trọng ≥ 10 điểm % so với cụm)
+  const finds=[];
+  if(has&&ranked.length>1){
+    const cand=[...prodRows.map(r=>({...r,kind:'nhóm'})),...sgRows.map(r=>({...r,kind:'phân nhóm'})),...chRows.map(r=>({...r,kind:'kênh'}))].filter(r=>r.sh!=null&&r.csh!=null&&Math.abs(r.sh-r.csh)>=10).sort((a,b)=>Math.abs(b.sh-b.csh)-Math.abs(a.sh-a.csh)).slice(0,3);
+    const KN={'nhóm':'Nhóm ','phân nhóm':'Phân nhóm ','kênh':'Kênh '};const base={'nhóm':'phí của công ty','phân nhóm':'phí Con người của công ty','kênh':'phí của công ty'};
+    for(const r of cand){finds.push({obs:KN[r.kind]+r.label+' chiếm '+pct(r.sh)+' '+base[r.kind]+', so với '+pct(r.csh)+' ở '+clusterLabel(c.cl)+'.',
+      act:r.sh<r.csh?'Hỏi công ty về khai thác '+r.kind+' '+r.label+' trong tháng ('+money(r.v)+'), so với cách các công ty cùng cụm đang bán.':'Hỏi công ty vì sao '+r.kind+' '+r.label+' chiếm tỷ trọng cao hơn cụm, và các '+(r.kind==='kênh'?'kênh':'nhóm')+' còn lại có đang ghi nhận đủ không.'});}
+  }
+
+  const [wkOpen,setWkOpen]=useState(false);
+  return html`<main>
+    <nav aria-label="Vị trí">
+      <ol class="crumbs" style=${{marginTop:'14px'}}>
+        <li><button type="button" class="link" onClick=${()=>onNav('#tong-quan')}>Toàn hệ thống</button></li>
+        <li>${I.chev}<button type="button" class="link" onClick=${()=>onNav(clusterHash(c.cl))}>${clusterLabel(c.cl)}</button></li>
+        <li>${I.chev}<span aria-current="page">${c.name}</span></li>
+      </ol>
+    </nav>
+    <div class="pagehead" style=${{paddingTop:'0'}}>
+      <div><h1 tabIndex="-1" ref=${headRef} style=${{outline:'none'}}>${has&&p!=null?html`${c.name}${isSliced(flt)?' · '+[flt.product?M.prodName[flt.product]:null,flt.channel?'kênh '+flt.channel:null].filter(Boolean).join(' · '):''}: phí tạm tính tháng ${moNum(M)} bằng <span class=${'num '+(l||'')}>${pct(p)}</span> ${planWord(flt)}`:c.name}</h1>
+        <div class="meta"><span class="chip plain">${clusterLabel(c.cl)} · ${peers.length} công ty</span><span>Kỳ dữ liệu <strong>${periodLabel(M.period)}</strong></span><span class="chip amber">Phí tạm tính</span>${isSliced(flt)?html`<${IllTag} />`:html`<span>Kế hoạch tham chiếu, chờ xác nhận</span>`}</div></div>
+      <div style=${{display:'flex',gap:'10px',flexWrap:'wrap'}}>
+        <button type="button" class="btn ai" onClick=${()=>onAnalyze(id,{product:dflt.product,channel:dflt.channel})}><span class="dot" aria-hidden="true"></span><span>Phân tích công ty này</span></button>
+        <button type="button" class="btn back" onClick=${onBack}>${I.back}<span>${backLabel||'Quay lại'}</span></button>
+      </div>
+    </div>
+    <div class="lead-say">${has?html`<${CompanySentence} M=${M} c=${c} ct=${ct} cr=${clR} flt=${flt} />`:html`<p class="say">${c.name} chưa có dòng dữ liệu phù hợp với bộ lọc đang chọn. Đây là trạng thái thiếu dòng, không phải 0 đồng.</p>`}</div>
+    <${Filters} M=${M} flt=${{...EMPTY_FLT,...dflt}} setFlt=${n=>setDflt({product:n.product,channel:n.channel})} compact=${true} />
+
+    <section class="dkpis" aria-label="So sánh theo % đạt kế hoạch">
+      <div class="kpi"><p class="lab">Phí tạm tính tháng${filtered?' · phần đang lọc':''}</p>
+        ${has?html`<p class="num">${tyNum(v)}<small>tỷ đồng</small></p><p class="exact"><b>${vnd(v)}</b></p><p class="exact">${isSliced(flt)?'KH phân bổ mô phỏng':'Kế hoạch tham chiếu'}: <b>${t?money(t):'chưa có'}</b></p>`:html`<p class="num" style=${{fontSize:'24px'}}>Chưa có dòng phù hợp</p>`}</div>
+      <div class="kpi"><p class="lab">% so với ${planWord(flt)}</p>
+        ${p!=null?html`<p class=${'num '+(l||'')}>${nf(1,1).format(p)}<small>%</small></p>
+          ${p<PLAN_FULL?html`<p class="exact">Chưa đạt, còn thiếu <b>${money(t-v)}</b></p>`:html`<p class="exact">Đạt kế hoạch, vượt <b>${money(v-t)}</b></p>`}
+          ${rank?html`<p class="rankline"><span class="dots" aria-hidden="true">${ranked.map((x,k)=>html`<i key=${k} class=${k===rank-1?'on':''}></i>`)}</span><span>Thứ <b>${rank}/${ranked.length}</b> trong cụm</span></p>`:null}
+          <div class="lvlcount"><${LvlPill} l=${l} filtered=${filtered} /></div>`:html`<p class="num">—</p>`}</div>
+      <div class="kpi"><p class="lab">Cả ${clusterLabel(c.cl)}: % so với ${planWord(flt)}</p><p class="num">${clR.p!=null?nf(1,1).format(clR.p):'—'}<small>%</small></p><p class="exact">Tổng phí ÷ tổng kế hoạch của ${clR.n} công ty</p><p class="exact">Toàn hệ thống: <b>${sysR.p!=null?pct(sysR.p):'—'}</b></p></div>
+      <div class="kpi"><p class="lab">Chênh với cả cụm, cùng phạm vi lọc</p>
+        ${d!=null?html`<p class="num"><span class="dir">${d>0?I.up:d<0?I.dn:null}</span>${(d>0?'+':d<0?MINUS:'')+nf(1,1).format(Math.abs(d))}<small>điểm %</small></p>
+          <p class="exact">≈ ${money(Math.abs(d)*t/100)} theo quy mô kế hoạch của công ty</p>
+          <p class="exact">So với hệ thống: <b>${pts(p-sysR.p)}</b></p>`:html`<p class="num">—</p>`}</div>
+    </section>
+    <${CoCompare} M=${M} id=${id} flt=${flt} />
+    ${M.syn?html`<div class="dgrid"><${TrendHero} M=${M} flt=${{...EMPTY_FLT,...dflt,company:id}} setFlt=${n=>setDflt({product:n.product,channel:n.channel})} D=${asOf} setD=${setAsOf} onOpen=${onOpen} inScope=${x=>x.id===id} scopeName=${c.name} single=${true} /></div>`:null}
+
+    <div class="grid">
+      <section class="panel c7" aria-labelledby="h-peer">
+        <div class="panel-head"><div><h2 id="h-peer">Vị trí trong ${clusterLabel(c.cl)} theo % đạt kế hoạch tháng</h2><p class="lede">Xếp theo ${filtered?'phí phần đang lọc ÷ kế hoạch':'% đạt kế hoạch'}, mỗi công ty so với kế hoạch của chính nó. Đường đứt nét là cả cụm${filtered?'':', đường liền là 100% kế hoạch'}. Bấm công ty khác để chuyển sang chi tiết của công ty đó.</p></div></div>
+        <${LvlLegend} filtered=${filtered} />
+        <${BarChart} avg=${clR.p} avgLabel=${'Cả cụm '+(clR.p!=null?pct(clR.p):'—')} goal=${filtered?null:PLAN_FULL} labw="150px" ariaLabel=${'Các công ty trong '+clusterLabel(c.cl)}
+          items=${peers.map(x=>({x,pp:rateOf(M,ct,x.id),val:ct.has(x.id)?ct.get(x.id).v:null,tt:(ct.plan||M.target).get(x.id)})).sort((a,b)=>(b.pp??-Infinity)-(a.pp??-Infinity)).map(({x,pp,val,tt})=>({key:x.id,label:x.name.replace(/^BIC /,''),sub:val!=null&&tt?moneyShort(val)+' / '+moneyShort(tt):'',v:pp,valueText:pp!=null?pct(pp):'',
+            color:filtered?'var(--accent)':(LVL[lvlOf(pp)]||{fill:'var(--neutral-bar)'}).fill,sel:x.id===id,onClick:x.id===id?null:()=>onOpen(x.id),
+            aria:x.name+', '+(pp!=null?pct(pp)+' so với kế hoạch tháng':'chưa có dòng phù hợp')+(x.id===id?', đang xem':'. Bấm để mở chi tiết.'),
+            readout:html`<b>${x.name}</b> · ${pp!=null?html`phí ${vnd(val)} ÷ kế hoạch ${vnd(tt)} = <b>${pct(pp)}</b>${clR.p!=null?html` · so với cả cụm <b>${pts(pp-clR.p)}</b>`:null}`:'Chưa có dòng phù hợp'}`}))}
+          readoutDefault=${html`Cả ${clusterLabel(c.cl)}: phí ${clR.p!=null?vnd(clR.a):'—'} ÷ kế hoạch ${clR.p!=null?vnd(clR.b):'—'} = <b>${clR.p!=null?pct(clR.p):'—'}</b>.`} />
+      </section>
+      <section class="panel c5" aria-labelledby="h-next">
+        <div class="panel-head"><div><h2 id="h-next">Kiểm tra tiếp ${finds.length?html`<span class="count-chip" style=${{verticalAlign:'middle',marginLeft:'6px'}}>${finds.length} điểm</span>`:null}</h2><p class="lede">Quan sát từ dữ liệu, chưa phải nguyên nhân. So tỷ trọng trong phí của công ty với tỷ trọng ở cụm, nên không phụ thuộc quy mô công ty.</p></div></div>
+        ${finds.length?html`<ul class="find">${finds.map((f,i)=>html`<li key=${i}><p class="obs">${f.obs}</p><p class="act">${f.act}</p></li>`)}</ul>`
+          :html`<p class="say" style=${{fontSize:'15px',color:'var(--ink-2)'}}>Cơ cấu nhóm sản phẩm và kênh của công ty lệch dưới 10 điểm phần trăm so với ${clusterLabel(c.cl)}. Chưa có tín hiệu riêng cần kiểm tra với bộ lọc này.</p>`}
+      </section>
+    </div>
+
+    <div class="grid">
+      <section class="panel c4" aria-labelledby="h-bp">
+        <div class="panel-head"><div><h2 id="h-bp">Phí tháng theo 3 nhóm sản phẩm</h2><p class="lede">Dòng phụ: tỷ trọng của công ty · tỷ trọng ở cụm.</p></div></div>
+        <${BarChart} items=${prodRows} labw="120px" ariaLabel="Phí theo nhóm sản phẩm" readoutDefault="Trỏ hoặc chọn một nhóm để xem số đồng." />
+      </section>
+      <section class="panel c4" aria-labelledby="h-bs">
+        <div class="panel-head"><div><h2 id="h-bs">Phí tháng theo phân nhóm Con người</h2><p class="lede">Nhãn giữ đúng như trong tệp dữ liệu.</p></div></div>
+        ${dflt.product&&dflt.product!=='CN'?html`<p class="empty">Bộ lọc đang chọn ${M.prodName[dflt.product]}, nên không có phân nhóm Con người.</p>`
+          :html`<${BarChart} items=${sgRows} labw="100px" ariaLabel="Con người theo phân nhóm" readoutDefault="Trỏ hoặc chọn một phân nhóm để xem số đồng." />`}
+      </section>
+      <section class="panel c4" aria-labelledby="h-bc">
+        <div class="panel-head"><div><h2 id="h-bc">Phí tháng theo kênh khai thác</h2><p class="lede">Bốn kênh loại trừ chỉ áp dụng cho nguồn Con người và Trách nhiệm – Hỗn hợp.${chRows.some(r=>r.v!=null&&r.v<0)?' Không hiện tỷ trọng vì có kênh mang giá trị âm.':''}</p></div></div>
+        <${BarChart} items=${chRows} labw="128px" ariaLabel="Phí theo kênh khai thác" readoutDefault=${html`"Điểm bán tập trung" là kênh Xe cơ giới, khác với "Bảo hiểm tập trung".`} />
+      </section>
+    </div>
+
+    ${M.syn&&M.ops?html`<div class="dgrid"><${OpsTables} M=${M} coOk=${x=>x===id} scopeName=${c.name} flt=${flt} /></div>`:null}
+    ${M.syn&&!M.ops?html`<section class="panel disclosure" aria-labelledby="h-wk">
+      <div class="panel-head" style=${{marginBottom:wkOpen?'0':'0'}}>
+        <div><h2 id="h-wk">Mô phỏng theo tuần <${SynTag} /></h2><p class="lede">Cách đọc phí theo tuần khi BIC có ngày ghi nhận thật. Phần này không tạo cảnh báo hay nhận định xu hướng.</p></div>
+        <button type="button" class="btn" aria-expanded=${wkOpen?'true':'false'} aria-controls="wk-body" onClick=${()=>setWkOpen(!wkOpen)}><span>${wkOpen?'Ẩn mô phỏng theo tuần':'Xem mô phỏng theo tuần'}</span>${I.down}</button>
+      </div>
+      ${wkOpen?html`<div id="wk-body"><${Weekly} M=${M} id=${id} flt=${flt} /></div>`:null}
+    </section>`:null}
+  </main>`;
+}
+
+function Weekly({M,id,flt}){
+  const byW=sumBy(M,f=>f.co===id&&matchPC(f,flt),f=>f.w);
+  const ws=M.weeks.map(w=>({...w,v:byW.has(w.week_id)?byW.get(w.week_id).v:null}));
+  const [sel,setSel]=useState(ws[ws.length-1].week_id);
+  const hi=Math.max(0,...ws.map(w=>w.v||0)),lo=Math.min(0,...ws.map(w=>w.v||0));const H=190,PAD=24;const k=(H-PAD*(lo<0?2:1))/((hi-lo)||1);const zeroY=PAD+hi*k;
+  const totDays=ws.reduce((a,w)=>a+w.days_in_month,0);
+  const cum=ws.filter(w=>w.week_id<=sel).reduce((a,w)=>a+(w.v||0),0);
+  const month=ws.reduce((a,w)=>a+(w.v||0),0);
+  const selW=ws.find(w=>w.week_id===sel);
+  return html`<div>
+    <div class="meta" style=${{marginTop:'16px'}}><span class="chip amber">${I.info}Ngày ghi nhận giả lập</span><span>Độ rộng mỗi cột theo số ngày thực của nhóm tuần. Cột sọc là tuần không đủ 7 ngày. Cột xám nằm dưới trục là tuần có tổng âm.</span></div>
+    <div class="weeks" role="group" aria-label="Phí theo nhóm tuần, ngày ghi nhận giả lập">
+      ${ws.map(w=>html`<button type="button" key=${w.week_id} class=${'wk'+(w.is_partial?' partial':'')+(w.week_id>sel?' after':'')} style=${{flex:w.days_in_month+' 1 0'}} aria-pressed=${w.week_id===sel?'true':'false'}
+        onClick=${()=>setSel(w.week_id)} aria-label=${'Tuần '+dateVN(w.start_date)+' đến '+dateVN(w.end_date)+', '+w.days_in_month+' ngày, '+(w.v!=null?money(w.v):'chưa có dòng phù hợp')+'. Chọn để xem lũy kế đến ngày '+dateVN(w.end_date)+'.'}>
+        <span class="plot" aria-hidden="true">
+          <span class="ax" style=${{top:zeroY+'px'}}></span>
+          ${w.v!=null?html`<span class=${'col'+(w.v<0?' neg':'')} style=${w.v>=0?{top:(zeroY-w.v*k)+'px',height:Math.max(2,w.v*k)+'px'}:{top:zeroY+'px',height:Math.max(2,-w.v*k)+'px'}}></span>`:null}
+          <span class="wv" style=${{top:(w.v==null?zeroY-22:w.v>=0?zeroY-w.v*k-22:zeroY-w.v*k+2)+'px'}}>${w.v!=null?moneyShort(w.v):'—'}</span>
+        </span>
+        <span class="wl">${dateVN(w.start_date).slice(0,2)}–${dateVN(w.end_date)}</span>
+        <span class="wd">${w.days_in_month} ngày${w.is_partial?' · thiếu':''}</span>
+      </button>`)}
+    </div>
+    <div class="cum">
+      <div><div class="lab" style=${{fontSize:'15px',fontWeight:600,color:'var(--ink-2)'}}>Lũy kế mô phỏng đến ${dateVN(selW.end_date)}/${selW.end_date.slice(0,4)}</div><div class="big">${money(cum)}</div><div style=${{fontSize:'14px',color:'var(--ink-2)'}}>${vnd(cum)}</div></div>
+      <div style=${{fontSize:'15px',color:'var(--ink-2)'}}>Cộng ${ws.length} nhóm tuần (${totDays} ngày) = tổng tháng <b style=${{color:'var(--ink)'}}>${vnd(month)}</b></div>
+    </div>
+  </div>`;
+}
+
+/* ---------- Nguồn và đối soát ---------- */
+function SourceDrawer({M,open,onClose,flt,onReplaceData}){
+  const ref=useRef(null);
+  useEffect(()=>{const d=ref.current;if(!d)return;if(open&&!d.open){try{d.showModal();}catch(e){d.setAttribute('open','');}}if(!open&&d.open)d.close();},[open]);
+  const tests=useMemo(()=>runTests(M),[M]);
+  const plan=M.raw.plan_reference_2026||{};const rec=plan.reconciliation||{};
+  const ck=M.raw.checks||{};
+  const sched=(plan.source_monthly_schedule||[]);const phh=(plan.source_phh_by_company||[]);
+  const oct=sched.find(r=>r.month===M.period);
+  const phhSum=phh.reduce((a,r)=>a+Number(r.october_target_vnd||0),0);
+  const rows=ck.source_row_counts||{};
+  return html`<dialog class="drawer" ref=${ref} aria-labelledby="h-src" onClose=${onClose} onCancel=${e=>{e.preventDefault();onClose();}} onClick=${e=>{if(e.target===ref.current)onClose();}}>
+    ${open?html`<div>
+    <div class="dhead"><h2 id="h-src">Nguồn và đối soát</h2><button type="button" class="btn" onClick=${onClose} autoFocus>${I.close}<span>Đóng</span></button></div>
+    <div class="dbody">
+      <h3>Phạm vi</h3>
+      <dl class="kv">
+        <dt>Kỳ</dt><dd>${periodLabel(M.period)} (${M.period}), tiền tệ ${M.raw.currency}</dd>
+        <dt>Trạng thái số đo</dt><dd><span class="chip amber">Tạm tính · ${M.raw.measurement_status}</span></dd>
+        <dt>Ngày theo tuần</dt><dd><span class="chip amber">Giả lập · ${M.raw.week_date_status}</span></dd>
+        <dt>Bộ lọc đang áp dụng</dt><dd>${scopeText(M,flt,false)}</dd>
+        <dt>Tệp nguồn</dt><dd>${Object.entries(M.raw.source_books||{}).map(([k,v])=>html`<div key=${k}><code>${v}</code></div>`)}</dd>
+        <dt>Danh mục</dt><dd>${M.companies.length} công ty, ${M.clusterIds.length} cụm, ${M.facts.length.toLocaleString('vi-VN')} dòng tổng hợp theo tuần</dd>
+      </dl>
+
+      <h3>Công thức tạm của demo</h3>
+      <ul>
+        <li><b>Xe cơ giới</b>: cộng <code>exchange_money</code> trên các dòng VND có <code>dtt = DTPS</code> và <code>account_code</code> bắt đầu bằng <code>511</code>, trong phạm vi 38 công ty.</li>
+        <li><b>Con người và Trách nhiệm – Hỗn hợp</b>: cộng <code>amount</code> với <code>amount_type = Phí bảo hiểm gốc</code>, dòng VND, mã nghiệp vụ có trong bảng mã đối chiếu. Loại bốn kênh theo nguồn đã bàn giao: ${Object.keys(ck.cn_tn_hh_channel_exclusions||{}).join(', ')}.</li>
+        <li><b>Dấu</b>: phần lớn dòng phí nguồn ghi âm, nên demo đảo dấu một lần (hệ số ${M.raw.display_sign_multiplier}). Dòng ghi chiều ngược lại vẫn làm giảm tổng. Trong tệp có ${M.facts.filter(f=>f.m<0).length} dòng tổng hợp âm.</li>
+        <li><b>Cách cộng</b>: cộng số nguyên <code>amount_minor</code> rồi mới chia <code>amount_scale = ${M.scale}</code>. Tháng là tổng năm nhóm tuần.</li>
+        <li><b>So sánh giữa các công ty</b>: mỗi công ty có kế hoạch riêng, nên trang so bằng tỷ lệ. % đạt kế hoạch = phí tạm tính ÷ kế hoạch tháng của chính công ty. Mức của cụm và của hệ thống = tổng phí ÷ tổng kế hoạch của các công ty có dữ liệu, nên công ty lớn và công ty nhỏ được tính đúng tỷ trọng. Chênh với cụm tính bằng điểm phần trăm. Khi lọc nhóm sản phẩm hoặc kênh, tỷ lệ là phí phần đang lọc ÷ kế hoạch tổng của công ty, và trang không xếp mức màu.</li>
+      </ul>
+      <div class="note-amber">${I.info}<span>Hai quy ước tính phí và quy ước dấu cần anh Vũ xác nhận trước khi dùng làm doanh thu chính thức. Số trên trang có thể khác số quản trị BIC vì phạm vi kênh, cách ghi dấu và ngày ghi nhận.</span></div>
+
+      <h3>Kiểm thử đối soát</h3>
+      <div style=${{overflowX:'auto'}}><table class="mini"><thead><tr><th>Phép kiểm</th><th class="n">Tính từ facts</th><th class="n">Kỳ vọng</th><th>Kết quả</th></tr></thead>
+        <tbody>${tests.map((t,i)=>html`<tr key=${i}><td>${t.name}</td><td class="n">${t.got}</td><td class="n">${t.want}</td><td>${t.ok?html`<span class="pass">${I.ok}Khớp</span>`:html`<span class="fail">${I.x}Lệch</span>`}</td></tr>`)}</tbody></table></div>
+
+      <h3>Số dòng nguồn</h3>
+      <div style=${{overflowX:'auto'}}><table class="mini"><thead><tr><th>Nguồn</th><th class="n">Dòng nguồn</th><th class="n">Đưa vào</th><th class="n">Loại: loại tiền khác</th><th class="n">Loại: kênh</th><th class="n">Ngoài 38 công ty</th></tr></thead>
+        <tbody>${Object.entries(rows).map(([k,r])=>html`<tr key=${k}><td>${k==='XCG'?'Xe cơ giới':'Con người, Trách nhiệm – Hỗn hợp'}</td><td class="n">${(r.source_rows||0).toLocaleString('vi-VN')}</td><td class="n">${(r.included||0).toLocaleString('vi-VN')}</td><td class="n">${(r.other_amount_type||0).toLocaleString('vi-VN')}</td><td class="n">${r.excluded_channel!=null?r.excluded_channel.toLocaleString('vi-VN'):'—'}</td><td class="n">${(r.outside_38_companies||0).toLocaleString('vi-VN')}</td></tr>`)}</tbody></table></div>
+      <p style=${{color:'var(--ink-2)'}}><code>source_row_count</code> là số dòng nguồn, không phải số hợp đồng hay khách hàng.</p>
+
+      <h3>Kế hoạch tham chiếu 2026</h3>
+      <div class="planbox">
+        <div class="cell"><div class="lab">Bảng phân khai theo tháng · tháng 10</div><div class="num">${oct?nf(3,3).format(oct.target_vnd/1e9):'—'} tỷ đồng</div></div>
+        <div class="cell"><div class="lab">Cộng mục tiêu tháng 10 của ${phh.length} công ty (bảng PHH)</div><div class="num">${nf(3,3).format(phhSum/1e9)} tỷ đồng</div></div>
+      </div>
+      <p>Hai bảng lệch nhau <b>${nf(3,3).format(Math.abs(phhSum-(oct?oct.target_vnd:0))/1e9)} tỷ đồng</b> (${vnd(Math.abs(phhSum-(oct?oct.target_vnd:0)))}).${rec.october_difference_vnd!=null?' Tệp ghi lệch '+vnd(rec.october_difference_vnd)+'.':''}</p>
+      <div class="note-amber">${I.info}<span>Trang tính % đạt kế hoạch theo bảng PHH: kế hoạch tháng 10 của mỗi công ty bằng 10% kế hoạch năm, chưa tính mùa vụ. Cần anh Vũ xác nhận hai điểm: dùng bảng nào làm kế hoạch tháng, và kế hoạch có gồm các kênh mà phí trên trang đã loại (${Object.keys(ck.cn_tn_hh_channel_exclusions||{}).join(', ')}) hay không. Nếu kế hoạch gồm các kênh này, % đạt trên trang đang thấp hơn thực tế. Trang không phân bổ kế hoạch sang nhóm sản phẩm hay kênh.</span></div>
+      <details class="more"><summary>Bảng phân khai theo tháng (12 tháng)</summary><div class="inner"><table class="mini"><thead><tr><th>Tháng</th><th class="n">Mục tiêu</th><th class="n">Lũy kế</th></tr></thead>
+        <tbody>${sched.map(r=>html`<tr key=${r.month}><td>${r.month}</td><td class="n">${vnd(r.target_vnd)}</td><td class="n">${vnd(r.cumulative_target_vnd)}</td></tr>`)}</tbody></table></div></details>
+      <details class="more"><summary>Mục tiêu thực thu PHH theo công ty (${phh.length} đơn vị)</summary><div class="inner"><table class="mini"><thead><tr><th>Công ty</th><th class="n">Năm 2026</th><th class="n">Tháng 10</th></tr></thead>
+        <tbody>${phh.slice().sort((a,b)=>b.october_target_vnd-a.october_target_vnd).map(r=>html`<tr key=${r.company_id}><td>${M.coById.has(String(r.company_id))?M.coById.get(String(r.company_id)).name:r.company_id}</td><td class="n">${vnd(r.annual_target_vnd)}</td><td class="n">${vnd(r.october_target_vnd)}</td></tr>`)}</tbody></table></div></details>
+
+      <h3>Dữ liệu cần bổ sung</h3>
+      <p>Danh mục đầy đủ gồm trạng thái, cột cần có và tính năng dùng đến từng loại dữ liệu.</p>
+      <button type="button" class="btn" onClick=${()=>openData('')}>${I.info}<span>Mở danh mục dữ liệu cần nạp</span></button>
+
+      <h3>Nạp tệp dữ liệu khác</h3>
+      <p>Chọn một tệp JSON cùng cấu trúc <code>bic-demo-v1</code>. Tệp chỉ được đọc trong trình duyệt của bạn, không gửi đi đâu.</p>
+      <${FilePick} onLoaded=${onReplaceData} label="Chọn tệp dữ liệu" />
+    </div></div>`:null}
+  </dialog>`;
+}
+function runTests(M){
+  const out=[];const S=M.scale;
+  const sum=pred=>M.facts.reduce((a,f)=>pred(f)?a+f.m:a,0);
+  const ck=M.raw.checks||{};
+  const tot=sum(()=>true);
+  out.push({name:'Tổng mặc định toàn hệ thống',got:vnd(tot/S),want:vnd(192055986433),ok:tot/S===192055986433});
+  if(ck.amount_minor_total!=null) out.push({name:'Tổng so với checks.amount_minor_total',got:vnd(tot/S),want:vnd(ck.amount_minor_total/S),ok:tot===ck.amount_minor_total});
+  const want={XCG:90806503982,CN:100431036311,TN_HH:818446140};
+  for(const p of M.products){const g=sum(f=>f.p===p.id)/S;out.push({name:p.name,got:vnd(g),want:want[p.id]!=null?vnd(want[p.id]):'—',ok:want[p.id]==null||g===want[p.id]});}
+  const hn=M.companies.filter(c=>c.cl==='HN');
+  const hnT=sum(f=>M.coById.get(f.co).cl==='HN')/S;
+  out.push({name:'Cụm HN: số công ty',got:String(hn.length),want:'5',ok:hn.length===5});
+  out.push({name:'Cụm HN: tổng',got:vnd(hnT),want:vnd(37307328012),ok:hnT===37307328012});
+  const hh=M.companies.find(c=>c.name==='BIC Hồng Hà');
+  const hhT=hh?sum(f=>f.co===hh.id)/S:null;
+  out.push({name:'BIC Hồng Hà',got:hhT!=null?vnd(hhT):'—',want:vnd(3441797572),ok:hhT===3441797572});
+  const wkSum=M.weeks.reduce((a,w)=>a+sum(f=>f.w===w.week_id),0);
+  out.push({name:'Cộng 5 nhóm tuần bằng tổng tháng',got:vnd(wkSum/S),want:vnd(tot/S),ok:wkSum===tot});
+  let coOk=true;for(const c of M.companies){const t=sum(f=>f.co===c.id);const w=M.weeks.reduce((a,x)=>a+sum(f=>f.co===c.id&&f.w===x.week_id),0);if(t!==w)coOk=false;}
+  out.push({name:'Cộng tuần bằng tháng cho từng công ty',got:coOk?'38/38':'Có lệch',want:'38/38',ok:coOk});
+  const ranges=M.weeks.map(w=>dateVN(w.start_date).slice(0,2)+'–'+dateVN(w.end_date).slice(0,2)).join(', ');
+  out.push({name:'Năm khoảng ngày tuần',got:ranges,want:'01–04, 05–11, 12–18, 19–25, 26–31',ok:ranges==='01–04, 05–11, 12–18, 19–25, 26–31'});
+  const plan=M.raw.plan_reference_2026||{};const oct=(plan.source_monthly_schedule||[]).find(r=>r.month===M.period);
+  const phh=(plan.source_phh_by_company||[]).reduce((a,r)=>a+Number(r.october_target_vnd||0),0);
+  const diff=oct?phh-oct.target_vnd:null;
+  out.push({name:'Kế hoạch tháng 10: PHH trừ bảng phân khai',got:diff!=null?vnd(diff):'—',want:vnd(2154000000),ok:diff===2154000000});
+  out.push({name:'Số công ty có kế hoạch tháng',got:M.target.size+'/38',want:'38/38',ok:M.target.size===38});
+  const ct0=companyTotals(M,{product:'',channel:''});
+  const sysR=rateAgg(M,ct0,M.companies.map(c=>c.id));
+  out.push({name:'% đạt kế hoạch toàn hệ thống (tổng phí ÷ tổng kế hoạch)',got:pct(sysR.p,2),want:pct(192055986433/172054000000*100,2),ok:Math.abs(sysR.p-192055986433/172054000000*100)<1e-9});
+  const hhP=hh?rateOf(M,ct0,hh.id):null;const hhT0=hh?M.target.get(hh.id):null;
+  out.push({name:'BIC Hồng Hà: % đạt kế hoạch',got:hhP!=null?pct(hhP,2):'—',want:hhT0?pct(3441797572/hhT0*100,2):'—',ok:hhP!=null&&Math.abs(hhP-3441797572/hhT0*100)<1e-9});
+  // phân rã chênh với cụm theo nhóm sản phẩm phải cộng khớp chênh tổng (điểm %)
+  if(hh){const peers=M.companies.filter(c=>c.cl===hh.cl).map(c=>c.id);const cr=rateAgg(M,ct0,peers);let sumG=0;
+    for(const p of M.products){const ctp=companyTotals(M,{product:p.id,channel:''});sumG+=(rateOf(M,ctp,hh.id)||0)-(rateAgg(M,ctp,peers).a/cr.b*100);}
+    out.push({name:'Hồng Hà: cộng chênh theo nhóm = chênh tổng với cụm',got:pts(sumG,4),want:pts(hhP-cr.p,4),ok:Math.abs(sumG-(hhP-cr.p))<1e-9});}
+  return out;
+}
+
+/* ---------- Nạp tệp ---------- */
+function FilePick({onLoaded,label}){
+  const inp=useRef(null);const [err,setErr]=useState('');
+  const pick=e=>{const f=e.target.files&&e.target.files[0];if(!f)return;setErr('');
+    const r=new FileReader();r.onload=()=>{try{const raw=JSON.parse(String(r.result));const M=buildModel(raw);onLoaded(M);}catch(x){setErr((x instanceof SyntaxError?'Không đọc được JSON trong tệp "'+f.name+'". ':'')+(x.message||String(x)));}};
+    r.onerror=()=>setErr('Không mở được tệp "'+f.name+'". Thử chọn lại tệp.');r.readAsText(f,'utf-8');e.target.value='';};
+  return html`<div><input ref=${inp} id="file-pick" type="file" accept=".json,application/json" class="sr" onChange=${pick} />
+    <button type="button" class="btn primary" onClick=${()=>inp.current.click()}>${I.file}<span>${label}</span></button>
+    ${err?html`<div class="err" role="alert">${err}</div>`:null}</div>`;
+}
+function Loader({error,onLoaded}){
+  return html`<div class="loader"><h1>Chọn tệp dữ liệu</h1>
+    <p>Trang chưa đọc được dữ liệu nhúng. Chọn tệp <b>BIC_Du_lieu_Demo_2026-10.json</b> để mở bảng điều hành. Tệp chỉ được đọc trong trình duyệt của bạn.</p>
+    <${FilePick} onLoaded=${onLoaded} label="Chọn tệp dữ liệu" />
+    ${error?html`<div class="err">${error}</div>`:null}</div>`;
+}
+
+/*__ASST_JS__*/
+
+function Root(){
+  const [state,setState]=useState(()=>{if(window.KN_WEB)return {wait:true};try{const t=document.getElementById('bic-data').textContent;if(!t||t.indexOf('__BIC_DATA__')>=0)throw new Error('Không có dữ liệu nhúng trong trang.');return {M:buildModel(JSON.parse(t))};}catch(e){return {err:e.message||String(e)};}});
+  // Bản web: dữ liệu tải từ Firestore sau khi đăng nhập (web/auth.js)
+  useEffect(()=>{if(!window.KN_WEB)return;let live=true;window.KN_WEB.data.then(raw=>{if(!live)return;try{setState({M:buildModel(raw)});}catch(e){setState({err:e.message||String(e)});}});return()=>{live=false;};},[]);
+  if(state.wait) return null;
+  if(!state.M) return html`<${Loader} error=${state.err} onLoaded=${M=>setState({M})} />`;
+  return html`<${App} key=${state.M.facts.length+'-'+state.M.period} M=${state.M} onReplaceData=${M=>setState({M})} />`;
+}
+ReactDOM.createRoot(document.getElementById('root')).render(html`<${Root} />`);
+})();
+</script>

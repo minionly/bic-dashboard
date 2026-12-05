@@ -1,0 +1,74 @@
+rules_version = '2';
+// Sinh tự động từ firestore.rules.tmpl bởi `python build.py web`. Sửa email trong config.json, không sửa file firestore.rules.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null
+        && request.auth.token.email is string
+        && request.auth.token.email_verified == true;
+    }
+    function email() { return request.auth.token.email.lower(); }
+    function isOwner() { return signedIn() && email() == '__OWNER__'; }
+    // Quản trị: email trong config.json, hoặc do chủ trang thêm ở admins/{email}
+    function isAdmin() {
+      return signedIn() && (email() in [__ADMINS__]
+        || exists(/databases/$(database)/documents/admins/$(email())));
+    }
+    function listed() {
+      return exists(/databases/$(database)/documents/allow/$(email()))
+        || exists(/databases/$(database)/documents/allowDomain/$(email().split('@')[1]));
+    }
+    function canView() { return isAdmin() || (signedIn() && listed()); }
+
+    // Một dòng ghi lượt vào: chỉ ghi tên chính mình, thời điểm do máy chủ đặt, không sửa được sau đó.
+    function ownLogEntry() {
+      return signedIn()
+        && request.resource.data.keys().hasOnly(['email', 'at', 'kind', 'via', 'ua', 'name'])
+        && request.resource.data.email == email()
+        && request.resource.data.at == request.time
+        && request.resource.data.ua is string && request.resource.data.ua.size() < 200
+        && request.resource.data.name is string && request.resource.data.name.size() < 200;
+    }
+
+    // Danh sách quản trị: chỉ chủ trang sửa
+    match /admins/{e} {
+      allow get: if signedIn() && e == email();
+      allow read, write: if isOwner();
+    }
+
+    // Danh sách email được xem
+    match /allow/{e} {
+      allow get: if signedIn() && e == email();
+      allow read, write: if isAdmin();
+    }
+    // Cả một tên miền được xem, ví dụ bic.vn
+    match /allowDomain/{d} {
+      allow read, write: if isAdmin();
+    }
+
+    // Dữ liệu dashboard: data/current trỏ tới các mảnh trong chunks
+    match /data/{doc} {
+      allow read: if canView();
+      allow write: if isOwner();
+    }
+    match /chunks/{c} {
+      allow read: if canView();
+      allow write: if isOwner();
+    }
+
+    // Nhật ký: ai vào được, ai bị từ chối
+    match /visits/{v} {
+      allow create: if canView() && ownLogEntry();
+      allow read, delete: if isAdmin();
+    }
+    match /denied/{v} {
+      allow create: if ownLogEntry();
+      allow read, delete: if isAdmin();
+    }
+
+    match /{other=**} {
+      allow read, write: if false;
+    }
+  }
+}

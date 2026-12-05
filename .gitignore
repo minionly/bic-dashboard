@@ -1,0 +1,7 @@
+# Dữ liệu BIC không bao giờ vào repository: nạp lên Firestore qua trang Quản trị
+data/
+*.data.json
+dist/
+node_modules/
+__pycache__/
+.DS_Store
