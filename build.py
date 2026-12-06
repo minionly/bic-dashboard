@@ -103,6 +103,11 @@ def build_artifact(data_path):
     raw = json.loads(rd(data_path))
     j = json.dumps(raw, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/')
     s = page().replace('__BIC_DATA__', j, 1)
+    # Cùng khung tài liệu mà claude.ai dùng cho artifact, để đăng thẳng tệp này làm index.html
+    s = ('<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover">'
+         '<style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}'
+         'html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}'
+         'img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>\n' + s + '\n</body></html>\n')
     os.makedirs(OUT, exist_ok=True)
     with open(os.path.join(OUT, 'bic-dieu-hanh.html'), 'w', encoding='utf-8') as f:
         f.write(s)
