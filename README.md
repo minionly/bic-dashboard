@@ -28,10 +28,10 @@ build.py        dựng dist/index.html hoặc dist/bic-dieu-hanh.html
 
 | Vai trò | Ai | Được làm gì |
 |---|---|---|
-| Chủ trang | `owner` trong config.json | Xem, nạp dữ liệu, quản lý danh sách xem, xem nhật ký |
-| Quản trị | Chủ trang thêm ở Quản trị → Quyền xem (tick "Cấp quyền quản trị") | Xem, quản lý danh sách xem, xem nhật ký |
-| Người xem | Email hoặc tên miền thêm ở Quản trị → Quyền xem | Xem dashboard |
-| Còn lại | Ai đăng nhập mà không có trong danh sách | Thấy thông báo chưa được cấp quyền; lượt thử được ghi ở Nhật ký → Bị từ chối |
+| Chủ trang | `owner` trong config.json | Xem, nạp dữ liệu, thêm hoặc gỡ quản trị viên, xem nhật ký |
+| Quản trị viên | Chủ trang thêm ở Quản trị → Quản trị viên | Xem, xem nhật ký |
+| Người xem | Bất kỳ ai đăng nhập bằng Google hoặc link email (email đã xác thực) | Xem dashboard |
+| Chưa đăng nhập | | Không xem được gì |
 
 Firestore rules là nơi chặn thật. Giao diện chỉ hiển thị theo kết quả rules trả về.
 
@@ -39,9 +39,7 @@ Firestore rules là nơi chặn thật. Giao diện chỉ hiển thị theo kế
 
 **Cập nhật dữ liệu:** đăng nhập bằng email chủ trang → Quản trị → Dữ liệu → chọn tệp JSON → Nạp dữ liệu. Không cần sửa code.
 
-**Thêm người xem:** Quản trị → Quyền xem → nhập email (ví dụ `ten@bic.vn`) hoặc `@bic.vn` để mở cho cả công ty.
-
-**Thêm quản trị:** chủ trang vào Quản trị → Quyền xem → nhập email → tick Cấp quyền quản trị → Thêm. Danh sách quản trị nằm trên Firestore, không nằm trong repository công khai.
+**Thêm quản trị viên:** chủ trang vào Quản trị → Quản trị viên → nhập email → Thêm. Danh sách quản trị nằm trên Firestore, không nằm trong repository công khai.
 
 **Đổi email chủ trang:** sửa `config.json` → `python build.py web` → dán nội dung `firestore.rules` mới vào Firebase Console (Firestore → Rules → Publish), hoặc `firebase deploy --only firestore:rules` → commit và push.
 

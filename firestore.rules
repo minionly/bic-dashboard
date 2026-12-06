@@ -15,11 +15,8 @@ service cloud.firestore {
       return signedIn() && (email() in ['nguyenngockhoitran@gmail.com']
         || exists(/databases/$(database)/documents/admins/$(email())));
     }
-    function listed() {
-      return exists(/databases/$(database)/documents/allow/$(email()))
-        || exists(/databases/$(database)/documents/allowDomain/$(email().split('@')[1]));
-    }
-    function canView() { return isAdmin() || (signedIn() && listed()); }
+    // Ai đăng nhập (Google hoặc link email, email đã xác thực) cũng xem được
+    function canView() { return signedIn(); }
 
     // Một dòng ghi lượt vào: chỉ ghi tên chính mình, thời điểm do máy chủ đặt, không sửa được sau đó.
     function ownLogEntry() {
@@ -35,16 +32,6 @@ service cloud.firestore {
     match /admins/{e} {
       allow get: if signedIn() && e == email();
       allow read, write: if isOwner();
-    }
-
-    // Danh sách email được xem
-    match /allow/{e} {
-      allow get: if signedIn() && e == email();
-      allow read, write: if isAdmin();
-    }
-    // Cả một tên miền được xem, ví dụ bic.vn
-    match /allowDomain/{d} {
-      allow read, write: if isAdmin();
     }
 
     // Dữ liệu dashboard: data/current trỏ tới các mảnh trong chunks

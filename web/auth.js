@@ -1,6 +1,6 @@
 /* Cổng đăng nhập Firebase cho bản web của dashboard.
    - Đăng nhập: Google hoặc link gửi qua email (Firebase gửi, không cần mật khẩu).
-   - Quyền xem: Firestore rules quyết định (allow/{email}, allowDomain/{tên miền}, admins trong config.json).
+   - Quyền xem: ai đăng nhập (email đã xác thực) cũng xem được; quản trị viên là owner, admins trong config.json và admins/{email} trên Firestore.
    - Dữ liệu: data/current + chunks/{ver}_{i}, nén gzip, chỉ tải sau khi đăng nhập.
    - Nhật ký: visits (vào được) và denied (bị từ chối).
    Trang dashboard chờ window.KN_WEB.data rồi mới dựng. */
@@ -270,7 +270,7 @@
       document.body.appendChild(adm);
       document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && adm && !adm.hidden) adm.hidden = true; });
     }
-    var tabs = [['log', 'Nhật ký'], ['allow', 'Quyền xem'], ['data', 'Dữ liệu']];
+    var tabs = [['log', 'Nhật ký'], ['allow', 'Quản trị viên'], ['data', 'Dữ liệu']];
     var body = el('div', { 'class': 'kn-body' });
     var tabBar = el('div', { 'class': 'kn-tabs', role: 'tablist' }, tabs.map(function (t) {
       return el('button', { type: 'button', role: 'tab', 'aria-selected': t[0] === tab ? 'true' : 'false', text: t[1], on: { click: function () { openAdmin(t[0]); } } });
@@ -285,9 +285,8 @@
 
   function admLog(body) {
     var q1 = F.getDocs(F.query(F.collection(F.db, 'visits'), F.orderBy('at', 'desc'), F.limit(500)));
-    var q2 = F.getDocs(F.query(F.collection(F.db, 'denied'), F.orderBy('at', 'desc'), F.limit(200)));
-    Promise.all([q1, q2]).then(function (r) {
-      var vis = r[0].docs.map(function (d) { return d.data(); }), den = r[1].docs.map(function (d) { return d.data(); });
+    Promise.all([q1]).then(function (r) {
+      var vis = r[0].docs.map(function (d) { return d.data(); }), den = [];
       var people = {};
       vis.forEach(function (v) { if (!people[v.email]) people[v.email] = { n: 0, last: v.at }; people[v.email].n++; });
       var since = new Date(Date.now() - 7 * 864e5);
@@ -311,64 +310,42 @@
       fill(body, 
         el('div', { 'class': 'kn-sum' },
           el('div', null, el('b', { text: String(Object.keys(people).length) }), 'người đã vào'),
-          el('div', null, el('b', { text: String(week) }), 'lượt trong 7 ngày'),
-          el('div', null, el('b', { text: String(den.length) }), 'lượt bị từ chối')),
+          el('div', null, el('b', { text: String(week) }), 'lượt trong 7 ngày')),
         el('div', { style: 'display:flex;justify-content:space-between;align-items:center;gap:12px' },
           el('h3', { style: 'margin:0', text: 'Lượt vào gần nhất' }), csv),
         el('p', { style: 'margin-top:6px', text: 'Mỗi lần mở trang sau khi đăng nhập được ghi một dòng. Giờ Việt Nam.' }),
-        vis.length ? table(vis) : el('p', { text: 'Chưa có lượt vào nào.' }),
-        el('h3', { text: 'Bị từ chối' }),
-        el('p', { text: 'Người đã đăng nhập nhưng chưa có trong danh sách được xem. Thêm họ ở thẻ Quyền xem nếu cần.' }),
-        den.length ? table(den) : el('p', { text: 'Chưa có ai bị từ chối.' }));
+        vis.length ? table(vis) : el('p', { text: 'Chưa có lượt vào nào.' }));
     }).catch(function (e) { fill(body, el('div', { 'class': 'kn-err', text: msg(e) })); });
   }
 
   function admAllow(body) {
-    Promise.all([F.getDocs(F.collection(F.db, 'allow')), F.getDocs(F.collection(F.db, 'allowDomain')),
-      me.owner ? F.getDocs(F.collection(F.db, 'admins')) : Promise.resolve({ docs: [] })]).then(function (r) {
-      var emails = r[0].docs.map(function (d) { return { id: d.id, d: d.data() }; });
-      var doms = r[1].docs.map(function (d) { return { id: d.id, d: d.data() }; });
-      var extra = r[2].docs.map(function (d) { return { id: d.id, d: d.data() }; });
-      var asAdmin = el('input', { type: 'checkbox', id: 'kn-asadm' });
-      var inp = el('input', { 'class': 'kn-in', type: 'text', placeholder: 'ten@congty.vn hoặc @bic.vn', 'aria-label': 'Email hoặc tên miền' });
+    (me.owner ? F.getDocs(F.collection(F.db, 'admins')) : Promise.resolve({ docs: [] })).then(function (r) {
+      var extra = r.docs.map(function (d) { return { id: d.id, d: d.data() }; });
+      var inp = el('input', { 'class': 'kn-in', type: 'email', placeholder: 'ten@congty.vn', 'aria-label': 'Email quản trị mới' });
       var note = el('div');
       var add = el('button', { 'class': 'kn-btn pri', type: 'submit', text: 'Thêm' });
-      function rm(col, id) {
+      function rm(id) {
         return el('button', { 'class': 'kn-link', type: 'button', text: 'Gỡ', on: { click: function () {
-          F.deleteDoc(F.doc(F.db, col, id)).then(function () { openAdmin('allow'); }, function (e) { note.replaceChildren(el('div', { 'class': 'kn-err', text: msg(e) })); });
+          F.deleteDoc(F.doc(F.db, 'admins', id)).then(function () { openAdmin('allow'); }, function (e) { note.replaceChildren(el('div', { 'class': 'kn-err', text: msg(e) })); });
         } } });
       }
-      fill(body, 
-        el('h3', { text: 'Thêm người được xem' }),
-        el('p', { text: 'Nhập một email, hoặc @tên-miền để mở cho mọi email của công ty đó (ví dụ @bic.vn). Người được thêm đăng nhập bằng Google hoặc link email.' }),
-        el('form', { 'class': 'kn-add', on: { submit: function (e) {
+      fill(body,
+        el('p', { text: 'Ai đăng nhập bằng Google hoặc link email cũng xem được dashboard. Quản trị viên xem thêm được nhật ký truy cập.' }),
+        me.owner ? el('form', { 'class': 'kn-add', on: { submit: function (e) {
           e.preventDefault();
-          var v = low(inp.value), col, id;
-          if (v.charAt(0) === '@' && DOMAIN_RE.test(v.slice(1))) { col = 'allowDomain'; id = v.slice(1); }
-          else if (EMAIL_RE.test(v)) { col = asAdmin.checked ? 'admins' : 'allow'; id = v; }
-          else return note.replaceChildren(el('div', { 'class': 'kn-err', text: 'Nhập email đầy đủ hoặc tên miền bắt đầu bằng @.' }));
+          var v = low(inp.value);
+          if (!EMAIL_RE.test(v)) return note.replaceChildren(el('div', { 'class': 'kn-err', text: 'Nhập email đầy đủ.' }));
           add.disabled = true;
-          F.setDoc(F.doc(F.db, col, id), { by: me.email, at: F.serverTimestamp() }).then(function () { openAdmin('allow'); },
+          F.setDoc(F.doc(F.db, 'admins', v), { by: me.email, at: F.serverTimestamp() }).then(function () { openAdmin('allow'); },
             function (e) { add.disabled = false; note.replaceChildren(el('div', { 'class': 'kn-err', text: msg(e) })); });
-        } } }, inp, add),
-        me.owner ? el('label', { 'for': 'kn-asadm', style: 'display:flex;gap:8px;align-items:center;font-size:13px;margin:10px 0 0;cursor:pointer' }, asAdmin,
-          'Cấp quyền quản trị (xem nhật ký, thêm hoặc gỡ người xem). Chỉ áp dụng cho email.') : null,
+        } } }, inp, add) : null,
         note,
-        el('h3', { text: 'Quản trị' }),
         el('ul', { 'class': 'kn-list' }, ADMINS.map(function (a) {
-          return el('li', null, el('span', null, a, el('span', { 'class': 'kn-tag', text: a === OWNER ? 'Chủ trang' : 'Quản trị · config.json' })));
+          return el('li', null, el('span', null, a, el('span', { 'class': 'kn-tag', text: a === OWNER ? 'Chủ trang' : 'Quản trị' })));
         }).concat(extra.map(function (x) {
-          return el('li', null, el('span', null, x.id, el('span', { 'class': 'kn-tag', text: 'Quản trị' })), rm('admins', x.id));
+          return el('li', null, el('span', null, x.id, el('span', { 'class': 'kn-tag', text: 'Quản trị' })), rm(x.id));
         }))),
-        !me.owner ? el('p', { style: 'margin-top:8px', text: 'Chỉ chủ trang thêm hoặc gỡ quản trị.' }) : null,
-        el('h3', { text: 'Tên miền được xem (' + doms.length + ')' }),
-        doms.length ? el('ul', { 'class': 'kn-list' }, doms.map(function (x) {
-          return el('li', null, el('span', null, '@' + x.id, el('small', { text: 'thêm ' + fmtTime(x.d.at) })), rm('allowDomain', x.id));
-        })) : el('p', { text: 'Chưa có.' }),
-        el('h3', { text: 'Email được xem (' + emails.length + ')' }),
-        emails.length ? el('ul', { 'class': 'kn-list' }, emails.map(function (x) {
-          return el('li', null, el('span', null, x.id, el('small', { text: 'thêm ' + fmtTime(x.d.at) })), rm('allow', x.id));
-        })) : el('p', { text: 'Chưa có.' }));
+        !me.owner ? el('p', { style: 'margin-top:8px', text: 'Chỉ chủ trang thêm hoặc gỡ quản trị viên.' }) : null);
     }).catch(function (e) { fill(body, el('div', { 'class': 'kn-err', text: msg(e) })); });
   }
 
