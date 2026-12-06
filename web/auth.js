@@ -76,9 +76,7 @@
         el('label', { 'class': 'kn-lab', 'for': 'kn-em', text: 'Email' }), inp, send);
       var g = el('button', { 'class': 'kn-btn', type: 'button', html: G_ICON + '<span>Tiếp tục với Google</span>', on: { click: function () { google(g); } } });
       return card(el('h1', { id: 'kn-h', text: 'Đăng nhập để xem' }),
-        el('p', { text: 'Chỉ email đã được cấp quyền mới xem được số liệu.' }),
-        g, el('div', { 'class': 'kn-or', text: 'hoặc nhận link qua email' }), form, errBox(),
-        el('div', { 'class': 'kn-foot', text: 'Không cần mật khẩu. Mỗi lần đăng nhập được ghi lại để chủ trang biết ai đã xem.' }));
+        g, el('div', { 'class': 'kn-or', text: 'hoặc nhận link qua email' }), form, errBox());
     }
     if (v === 'sent') return card(el('h1', { id: 'kn-h', text: 'Kiểm tra hộp thư' }),
       el('p', null, 'Link đăng nhập đã gửi tới ', el('b', { text: extra }), '. Mở email trên chính thiết bị này và bấm link. Nếu không thấy, xem thư mục Spam hoặc Quảng cáo.'),
