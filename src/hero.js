@@ -86,9 +86,9 @@ function HeroChart({M,sAll,sRen,D,setD,pace,view,allLab}){
       <polyline class="fcl" fill="none" points=${fc.map(([d,u])=>xe(d).toFixed(1)+','+y(u).toFixed(1)).join(' ')}/>
       <line class="now" x1=${xe(D)} x2=${xe(D)} y1=${T} y2=${H-B}/>
       ${days.map(d=>html`<rect key=${d} class="hitc" x=${xe(d)-bw/2} y=${T} width=${bw} height=${H-T-B} onClick=${()=>setD(d)}><title>${'Xem tại ngày '+dLab(M,d)}</title></rect>`)}
-      <text class="lab ac" x=${Math.min(xe(D)+12,W-R-200)} y=${Math.min(H-B-8,y(cum[D])+18)}>${D<n?'Phí lũy kế đến '+dLab(M,D):'Tổng kỳ'}: ${mS(cum[D])}</text>
-      ${D<n&&pace.ok?html`<text class="lab fc" x=${W-R-4} y=${Math.max(T+10,y(pace.fc)-8)} text-anchor="end">Dự báo hết tháng ${mS(pace.fc)} · mô phỏng</text>`:D<n?html`<text class="lab fc" x=${W-R-4} y=${T+12} text-anchor="end">Chưa đủ ${S.minWD} ngày làm việc để dự báo</text>`:null}
-      ${P?html`<text class="lab pl" x=${L+6} y=${y(P)-6}>KH tháng ${mS(P)} · đường đứt nét: KH lũy kế</text>`:null}
+      <text class="lab ac" x=${Math.min(xe(D)+12,W-R-200)} y=${Math.min(H-B-8,y(cum[D])+18)}>${D<n?'Lũy kế '+dLab(M,D):'Cả tháng'}: ${mS(cum[D])}</text>
+      ${D<n&&pace.ok?html`<text class="lab fc" x=${W-R-4} y=${Math.max(T+10,y(pace.fc)-8)} text-anchor="end">Dự báo ${mS(pace.fc)}</text>`:D<n?html`<text class="lab fc" x=${W-R-4} y=${T+12} text-anchor="end">Chưa đủ ${S.minWD} ngày làm việc</text>`:null}
+      ${P?html`<text class="lab pl" x=${L+6} y=${y(P)-6}>KH tháng ${mS(P)}</text>`:null}
       ${handle(xe(D),y(cum[D]))}
       <text class="ax un" x="2" y=${T-10}>${U.t}</text>
     </svg>`;}
@@ -97,7 +97,7 @@ function HeroChart({M,sAll,sRen,D,setD,pace,view,allLab}){
   const U=mx>=1e9?{d:1e9,f:1,t:'tỷ đồng / ngày'}:{d:1e6,f:0,t:'triệu đồng / ngày'};const uf=v=>nf(U.f,U.f).format(v/U.d);
   const tr=[];{let c=0;for(let d=1;d<=D;d++){c+=sAll[d];const e=S.wdTo(d);if(e>0&&(S.isWD(d)||d===D))tr.push([d,c/e]);}}   // chỉ chấm ở ngày làm việc (và ngày đang xem) để cuối tuần không làm đường nhảy
   const needY=pace.need!=null&&pace.rem>0&&pace.line&&Math.abs(pace.need-pace.line)>pace.line*0.03?y(Math.min(pace.need,top/1.02)):null;const needUp=needY!=null&&pace.need>pace.line;
-  const dl='Bình quân ngày '+dLab(M,1)+'–'+dLab(M,D)+': '+mS(pace.rate),dw=dl.length*6.3+20,dx=x(D)+bw/2,dy=y(pace.rate),left=dx+16+dw>W-R;
+  const dl='Bình quân ngày: '+mS(pace.rate),dw=dl.length*6.3+20,dx=x(D)+bw/2,dy=y(pace.rate),left=dx+16+dw>W-R;
   const lineLY=pace.line?y(pace.line)+(needUp?15:-6):null,needLY=needY!=null?needY+(needUp?-6:15):null;
   const hit=c=>[lineLY,needLY].some(b=>b!=null&&c+13>b-12&&c-13<b+4)||c<T+11||c>H-B-11;let dty=dy;for(const o of [0,-24,24,-46,46,-68,68]){if(!hit(dy+o)){dty=dy+o;break;}}
   const px=left?dx-16-dw:dx+16;
@@ -114,8 +114,8 @@ function HeroChart({M,sAll,sRen,D,setD,pace,view,allLab}){
     <polyline class="trend" fill="none" points=${tr.map(([d,u])=>(x(d)+bw/2).toFixed(1)+','+y(u).toFixed(1)).join(' ')}/>
     ${days.filter(d=>d<=D&&sAll[d]>0&&showLab(d)).map(d=>html`<text key=${d} class=${'bv'+(d===D?' cur':'')} x=${x(d)+bw/2} y=${y(sAll[d])-4} text-anchor="middle">${uf(sAll[d])}</text>`)}
     ${days.map(d=>html`<rect key=${d} class="hitc" x=${x(d)} y=${T} width=${bw} height=${H-T-B} onClick=${()=>setD(d)}><title>${'Xem tại ngày '+dLab(M,d)+(S.isWD(d)?'':S.holOf(d)?' · '+S.holOf(d):' · cuối tuần')}</title></rect>`)}
-    ${pace.line?html`<text class="lab pl" x=${W-R-4} y=${lineLY} text-anchor="end">Mục tiêu/ngày làm việc ${mS(pace.line)}</text>`:null}
-    ${needY!=null?html`<text class=${'lab nd '+(needUp?'up':'dn')} x=${W-R-4} y=${needLY} text-anchor="end">Từ ${dLab(M,Math.min(n,D+1))} cần ${mS(Math.max(0,pace.need))} / ngày để đủ kế hoạch tháng</text>`:null}
+    ${pace.line?html`<text class="lab pl" x=${W-R-4} y=${lineLY} text-anchor="end">Mục tiêu ngày ${mS(pace.line)}</text>`:null}
+    ${needY!=null?html`<text class=${'lab nd '+(needUp?'up':'dn')} x=${W-R-4} y=${needLY} text-anchor="end">Cần ${mS(Math.max(0,pace.need))}/ngày từ ${dLab(M,Math.min(n,D+1))}</text>`:null}
     ${tr.length?html`<g class="dotlab"><rect x=${px} y=${dty-11} width=${dw} height="22" rx="11"/><text x=${px+dw/2} y=${dty+4} text-anchor="middle">${dl}</text></g>${handle(dx,dy)}`:null}
     <text class="ax un" x="2" y=${T-10}>${U.t}</text>
   </svg>`;
@@ -288,7 +288,7 @@ function Slicers({M,flt,setFlt}){
     <div class="sl" role="group" aria-label="Kênh bán"><span class="sl-l">${DI.share}Kênh bán</span>
       <button type="button" aria-pressed=${!flt.channel?'true':'false'} onClick=${()=>setFlt({...flt,channel:''})}>Tất cả kênh</button>
       ${chans.map(c=>html`<button type="button" key=${c} aria-pressed=${flt.channel===c?'true':'false'} onClick=${()=>setFlt({...flt,channel:flt.channel===c?'':c})}>${c}</button>`)}</div>
-    ${isSliced(flt)?html`<p class="sl-note"><${IllTag} /> Đang lọc ${[flt.product?M.prodName[flt.product]:null,flt.channel?'kênh '+flt.channel:null].filter(Boolean).join(' · ')}: mọi tỷ lệ so trên kế hoạch chi tiết của đúng lát cắt này. Kế hoạch chi tiết theo nghiệp vụ và kênh là phân bổ mô phỏng từ kế hoạch tham chiếu của từng CTTV, không phải kế hoạch BIC giao.</p>`:null}</div>`;
+    ${isSliced(flt)?html`<p class="sl-note"><${IllTag} /> ${[flt.product?M.prodName[flt.product]:null,flt.channel?'kênh '+flt.channel:null].filter(Boolean).join(' · ')}: tỷ lệ so với kế hoạch phân bổ mô phỏng.</p>`:null}</div>`;
 }
 
 /* ---------- CTTV theo ba mức; cơ cấu phí một dòng ---------- */

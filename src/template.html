@@ -745,9 +745,7 @@ function Overview({tab,M,flt,setFlt,sort,setSort,onOpen,onBack,backLabel,onAsk,o
         ${flt.cluster?html`<nav aria-label="Vị trí"><ol class="crumbs">
           <li><button type="button" class="link" onClick=${()=>setFlt({...flt,cluster:'',company:''})}>Toàn hệ thống</button></li>
           <li>${I.chev}<span aria-current="page">${clusterLabel(flt.cluster)}</span></li></ol></nav>`:null}
-        <h1 key=${scopeName+sliceTxt}>${!withData.length?'Chưa có dòng dữ liệu phù hợp với bộ lọc':scopeR.p==null?scopeName+' · '+periodLabel(M.period):html`${flt.cluster||flt.company||sliceTxt?scopeName+sliceTxt+': phí':'Phí'} tạm tính tháng ${mo} bằng <span class=${'num '+(lvlOf(scopeR.p)||'')}>${pct(scopeR.p)}</span> ${pw}`}</h1>
-        ${scopeR.p!=null?html`<p class="vd-basis">${isSliced(flt)?html`<${IllTag} /> <b>${money(scopeR.b)}</b> · chia từ kế hoạch tham chiếu của từng CTTV theo tỷ trọng phí từng mảng · không phải kế hoạch BIC giao`
-          :html`Kế hoạch tham chiếu <b>${tyNum(scopeR.b)} tỷ</b> · cộng ${scopeR.n} CTTV · chờ xác nhận${!flt.cluster&&!flt.company&&octS&&Math.abs(octS.target_vnd-scopeR.b)>1e6?html` · <span class="mut">theo lịch phân khai toàn hệ thống ${tyNum(octS.target_vnd)} tỷ thì bằng ${pct(total/octS.target_vnd*100)}</span>`:null}`}</p>`:null}
+        <h1 key=${scopeName+sliceTxt}>${!withData.length?'Chưa có dòng dữ liệu phù hợp với bộ lọc':scopeR.p==null?scopeName+' · '+periodLabel(M.period):html`${flt.cluster||flt.company||sliceTxt?scopeName+sliceTxt+': phí':'Phí'} tháng ${mo} đạt <span class=${'num '+(lvlOf(scopeR.p)||'')}>${pct(scopeR.p)}</span> ${pw}`}</h1>
       </div>
       <${ActiveChips} M=${M} flt=${flt} setFlt=${setFlt} />
       ${onBack&&backLabel?html`<button type="button" class="btn back" onClick=${onBack}>${I.back}<span>${backLabel}</span></button>`:null}
@@ -757,41 +755,28 @@ function Overview({tab,M,flt,setFlt,sort,setSort,onOpen,onBack,backLabel,onAsk,o
     ${tab==='tq'?html`
     <section class="kpirow k3" aria-label="Chỉ số chính">
       <${Kpi} icon=${DI.coins} label=${"Phí tạm tính "+periodLabel(M.period).toLowerCase()}>
-        ${withData.length?html`<p class="kval">${tyNum(totalT??total)}<small>tỷ đồng</small></p><p class="ks">${vnd(total)} · phạm vi bán lẻ đã nạp <${SrcTag} /></p>`:html`<p class="kval">—</p>`}<//>
-      <${Kpi} icon=${DI.target} label=${'% so với '+pw}>
+        ${withData.length?html`<p class="kval">${tyNum(totalT??total)}<small>tỷ đồng</small></p><p class="ks"><${SrcTag} /></p>`:html`<p class="kval">—</p>`}<//>
+      <${Kpi} icon=${DI.target} label=${'% '+pw}>
         ${scopeR.p!=null?html`<p class=${'kval '+(lvlOf(scopeR.p)||'')}>${pct(rateT??scopeR.p)}</p>
           <div class="kbar" aria-hidden="true"><i class=${lvlOf(scopeR.p)||''} style=${{width:Math.min(100,scopeR.p/Math.max(PLAN_FULL,scopeR.p)*100)+'%'}}></i><b style=${{left:PLAN_FULL/Math.max(PLAN_FULL,scopeR.p)*100+'%'}}></b></div>
-          <p class="ks">${isSliced(flt)?html`<${IllTag} /> `:'KH tham chiếu '}${moneyShort(scopeR.b)}${up>=0?' · vượt '+moneyShort(up):' · chưa đạt, thiếu '+moneyShort(-up)}</p>`:html`<p class="kval">—</p><p class="ks">Chưa có kế hoạch trong tệp</p>`}<//>
-      <${Kpi} icon=${DI.building} label="CTTV đạt kế hoạch (từ 100%)">
+          <p class="ks">${isSliced(flt)?html`<${IllTag} /> `:'KH '}${moneyShort(scopeR.b)}${up>=0?' · vượt '+moneyShort(up):' · thiếu '+moneyShort(-up)}</p>`:html`<p class="kval">—</p><p class="ks">Chưa có kế hoạch trong tệp</p>`}<//>
+      <${Kpi} icon=${DI.building} label="CTTV đạt kế hoạch">
         ${nRated?html`<p class="kval">${nFull}<small>/ ${nRated} CTTV</small></p>
           <div class="split" role="img" aria-label=${lvlN.ok+' CTTV trên '+LVL_HI+'%, '+lvlN.warn+' CTTV từ '+LVL_LO+' đến '+LVL_HI+'%, '+lvlN.bad+' CTTV dưới '+LVL_LO+'%'}>${['ok','warn','bad'].map(l=>lvlN[l]?html`<span key=${l} class=${'sg '+l} style=${{flexGrow:lvlN[l]}}><b>${lvlN[l]}</b></span>`:null)}</div>
-          <p class="ks"><span class="lg ok">${lvlN.ok} CTTV trên ${LVL_HI}%</span><span class="lg warn">${LVL_LO}–${LVL_HI}%</span><span class="lg bad">dưới ${LVL_LO}%</span>${isSliced(flt)?html` <${IllTag} />`:null}</p>`
+          <p class="ks"><span class="lg ok">trên ${LVL_HI}%</span><span class="lg warn">${LVL_LO}–${LVL_HI}%</span><span class="lg bad">dưới ${LVL_LO}%</span>${isSliced(flt)?html` <${IllTag} />`:null}</p>`
           :html`<p class="kval">—</p><p class="ks">Chưa có CTTV đủ phí và kế hoạch</p>`}<//>
     </section>
-    ${M.syn?html`<div class="dgrid"><${TrendHero} M=${M} flt=${flt} setFlt=${setFlt} D=${asOf} setD=${setAsOf} onOpen=${onOpen} inScope=${inScope} scopeName=${scopeName+sliceTxt} /></div>`
+    ${M.syn?html`<div class="boards"><${PaceBoard} M=${M} flt=${flt} setFlt=${setFlt} D=${asOf} setD=${setAsOf} onOpen=${onOpen} inScope=${inScope} scopeName=${scopeName+sliceTxt} />
+      <${GrowthBoard} M=${M} flt=${flt} setFlt=${setFlt} onOpen=${onOpen} inScope=${inScope} scopeName=${scopeName+sliceTxt} /></div>`
     :html`<div class="dgrid first">
       <${Card} id="h-first" cls="d8" icon=${DI.bars} title=${(clusterMode?'% so với '+pw+' theo cụm':'% so với '+pw+' · '+clusterLabel(flt.cluster))+sliceTxt}
         right=${html`<${SrcTag} on=${true} /><button type="button" class="hbtn" onClick=${()=>goTab('cum')}>Theo cụm${I.chev}</button>`}>
-        <${RateCols} items=${secItems} note=${(clusterMode?'Mỗi cột = tổng phí tháng của cụm ÷ tổng kế hoạch của cụm. Bấm một cột để xem các CTTV trong cụm. ':'Mỗi cột = phí tháng của CTTV ÷ kế hoạch của chính CTTV. Bấm một cột để mở chi tiết. ')+(secAvg!=null?secAvgLabel+'.':'')} /><//>
+        <${RateCols} items=${secItems} note=${secAvg!=null?secAvgLabel:''} /><//>
       <${Card} id="h-low" cls="d4" icon=${DI.list} title="Cần xem trước"><${LowList} M=${M} rk=${rk} ct=${ct} onOpen=${onOpen} pw=${pw} /><//>
     </div>`}
 
-    <div class="dgrid">
-      ${M.syn?null:html`<${SimCta} M=${M} onSim=${()=>{setMode('sim');window.scrollTo(0,0);}} />`}
-      <${Card} id="h-lvl" cls="d12" icon=${DI.building} title=${'CTTV theo % so với '+pw}
-        right=${html`<button type="button" class="hbtn" onClick=${()=>goTab('ct')}>Tất cả${I.chev}</button>`}>
-        ${rk.length?html`<${LvlGroups} rk=${rk} onOpen=${onOpen} />`:html`<p class="empty">Chưa có CTTV nào có đủ phí và kế hoạch trong phạm vi này.</p>`}
-        <p class="cap">% = phí tạm tính tháng ÷ kế hoạch của chính CTTV${sliceTxt?' ('+sliceTxt.slice(3)+', kế hoạch phân bổ mô phỏng)':''}. Màu theo ngưỡng mô tả của BIC (xanh là lớn hơn ${LVL_HI}%); ô có dấu ✓ là đã đạt từ 100%: ${nFull}/${nRated} CTTV. Bấm một CTTV để mở chi tiết.</p><//>
-      ${!flt.company?html`<div class="d12"><${HeatmapPanel} M=${M} flt=${flt} setFlt=${setFlt} onOpen=${onOpen} compact=${true} /></div>`:null}
-
-      ${M.syn?html`<${PrevCompare} M=${M} pred=${wkPred} cls="d7 tr" scopeName=${scopeName+sliceTxt} />`:null}
-      <div class="d5 askw"><${AskCard} onAsk=${onAsk} onTab=${onAsstTab} coName=${coName} /></div>
-      <${Card} id="h-mix" cls=${(M.syn?'d12':'d7')+' mixc'} icon=${DI.box} title=${"Cơ cấu phí "+periodLabel(M.period).toLowerCase()+" theo nhóm sản phẩm và kênh"}
-        right=${html`<button type="button" class="hbtn" onClick=${()=>goTab('sp')}>Chi tiết${I.chev}</button>`}>
-        <div class="mixrow"><${MixRow} label="Nhóm sản phẩm" items=${prodItems} /><${MixRow} label="Kênh khai thác" items=${chanFull} /></div>
-        ${hidItem&&!flt.channel?html`<p class="recon"><b>Kênh ẩn vẫn tính trong tổng · ${moneyShort(hidV)}</b> (${[...HIDE_CH].join(', ')}). Các kênh hiển thị ${money(chanVis)} + kênh ẩn ${moneyShort(hidV)} = ${money(chanVis+hidV)}. Chờ BIC quyết định giữ hay loại khoản này.</p>`:null}
-        <p class="cap">% trên thanh = tỷ trọng trong tổng phí tạm tính tháng của ${scopeName.toLowerCase()==="toàn hệ thống"?"toàn hệ thống":scopeName}${flt.product?' · '+M.prodName[flt.product]:''}. Rê chuột vào một phần để xem số tiền; bấm để lọc cả trang.</p><//>
-    </div>`:null}
+    ${M.syn?null:html`<div class="dgrid"><${SimCta} M=${M} onSim=${()=>{setMode('sim');window.scrollTo(0,0);}} /></div>`}
+`:null}
     ${tab==='cum'?html`
     ${!flt.company?html`<${HeatmapPanel} M=${M} flt=${flt} setFlt=${setFlt} onOpen=${onOpen} />`:null}
     <div class="dgrid cumgrid">
@@ -821,9 +806,11 @@ function Overview({tab,M,flt,setFlt,sort,setSort,onOpen,onBack,backLabel,onAsk,o
     </div>`:null}
 
     </div>
-    <details class="basis"><summary>${I.info}<span>Demo nội bộ · phí tạm tính, chưa phải doanh thu chính thức · kế hoạch tham chiếu = 10% kế hoạch năm của từng CTTV, chờ BIC xác nhận</span><span class="more-l">Cách tính</span></summary>
+    <details class="basis"><summary>${I.info}<span>Demo nội bộ · phí tạm tính · kế hoạch tham chiếu chờ BIC xác nhận</span><span class="more-l">Cách tính</span></summary>
       <ul><li>${PLAN_NOTE}</li>
         <li>% so với kế hoạch tham chiếu = phí tạm tính tháng ÷ kế hoạch tháng của chính CTTV. Cụm và hệ thống = tổng phí ÷ tổng kế hoạch.</li>
+        <li>Tốc độ = dự báo hết tháng ÷ kế hoạch tháng. Dự báo = phí lũy kế ÷ số ngày làm việc đã qua × số ngày làm việc cả tháng, tính từ ngày làm việc thứ 5. Dưới 100%: kém tốc độ. Từ 100% đến dưới ${PACE_HI}%: đủ tốc độ. Từ ${PACE_HI}%: vượt tốc độ. Ngưỡng ${PACE_HI}% là đề xuất, chờ BIC chốt.</li>
+        <li>Thanh của từng công ty, nghiệp vụ, kênh trong thẻ Tốc độ = dự báo hết tháng − kế hoạch tháng của chính dòng đó. Thẻ Tăng trưởng so phí cả tháng với cùng tháng năm trước và với tháng liền trước.</li>
         <li>Đạt kế hoạch là từ 100% trở lên. Mức màu theo bản mô tả dashboard của BIC: xanh khi lớn hơn ${LVL_HI}%; vàng từ ${LVL_LO}% đến ${LVL_HI}%, gồm cả hai biên; đỏ khi nhỏ hơn ${LVL_LO}%. Ô xanh chưa chắc đã đạt kế hoạch.</li>
         <li>Khi lọc nghiệp vụ hoặc kênh, tỷ lệ so trên kế hoạch phân bổ mô phỏng của lát cắt: kế hoạch tham chiếu của từng CTTV chia xuống từng mảng theo tỷ trọng phí của mảng đó, có nhiễu ngẫu nhiên. Đây không phải kế hoạch BIC giao.</li>
         ${HIDE_CH.size?html`<li>Kênh ${[...HIDE_CH].join(', ')} được ẩn khỏi các bảng theo kênh theo yêu cầu, nhưng số phí của kênh vẫn nằm trong mọi tổng. Chưa gộp vào kênh khác.</li>`:null}</ul></details>

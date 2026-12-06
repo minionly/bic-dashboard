@@ -70,3 +70,5 @@
 .kn-sum b{display:block;font-size:20px;color:var(--kn-ink);font-weight:700}
 .kn-ok{color:var(--kn-ok);font-size:13px;margin:10px 0 0}
 @media (max-width:560px){.kn-card{padding:24px 18px 18px}.kn-sh,.kn-tabs,.kn-body{padding-left:16px;padding-right:16px}#kn-chip .e{max-width:120px}}
+body:has(#kn-chip){padding-bottom:64px}
+@media (max-width:560px){#kn-chip .e{display:none}}

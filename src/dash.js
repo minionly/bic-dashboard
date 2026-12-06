@@ -114,10 +114,10 @@ function IllTag(){return html`<span class="syn ill" title="Kế hoạch chi ti�
 function ModeBar({M,mode,setMode}){
   const P=periodLabel(M.period),sim=mode==='sim'&&!!M.syn;
   return html`<div class=${'modebar'+(sim?' sim':'')} role="group" aria-label="Chế độ dữ liệu">
-    <div class="mb-seg"><button type="button" aria-pressed=${sim?'true':'false'} disabled=${!M.syn} onClick=${()=>setMode('sim')}><i class="dotc sim" aria-hidden="true"></i>Đủ màn hình · có dữ liệu mô phỏng</button>
-      <button type="button" aria-pressed=${!sim?'true':'false'} onClick=${()=>setMode('src')}><i class="dotc src" aria-hidden="true"></i>Chỉ số có nguồn · ${P}</button></div>
-    <p class="mb-t">${sim?html`<b>Kỳ chốt ${P.toLowerCase()} có nguồn.</b> Khối gắn nhãn <span class="syn on">Mô phỏng</span> là dữ liệu vận hành mô phỏng, không phải kết quả của đơn vị.`
-      :html`Chỉ hiện phí tạm tính ${P.toLowerCase()} và kế hoạch tham chiếu của CTTV. Ngày ghi nhận, các tháng khác, cùng kỳ chưa có trong tệp nguồn nên để trống.`}</p></div>`;
+    <div class="mb-seg"><button type="button" aria-pressed=${sim?'true':'false'} disabled=${!M.syn} onClick=${()=>setMode('sim')}><i class="dotc sim" aria-hidden="true"></i>Đầy đủ, có mô phỏng</button>
+      <button type="button" aria-pressed=${!sim?'true':'false'} onClick=${()=>setMode('src')}><i class="dotc src" aria-hidden="true"></i>Chỉ số có nguồn</button></div>
+    <p class="mb-t">${sim?html`Nhãn <span class="syn on">Mô phỏng</span>: số minh họa, chưa phải số của đơn vị.`
+      :html`Chỉ phí tạm tính và kế hoạch tham chiếu ${P.toLowerCase()}.`}</p></div>`;
 }
 /* Cột % so với kế hoạch theo cụm hoặc theo CTTV, có vạch 100% */
 function RateCols({items,note}){
