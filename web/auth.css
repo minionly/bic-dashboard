@@ -7,6 +7,7 @@
 .kn-mark b{display:inline-flex;align-items:center;justify-content:center;height:28px;padding:0 9px;border-radius:6px;background:var(--kn-teal);color:#fff;font-weight:800;letter-spacing:.04em;font-size:13px;box-shadow:inset 0 -3px 0 var(--kn-gold)}
 .kn-mark span{font-size:13px;color:var(--kn-mut);font-weight:600}
 .kn-card h1{font-size:22px;line-height:1.25;margin:0 0 6px;font-weight:700;letter-spacing:-.01em}
+.kn-card h1+.kn-btn{margin-top:20px}
 .kn-card p{margin:0 0 18px;font-size:14px;line-height:1.55;color:var(--kn-mut)}
 .kn-card p b{color:var(--kn-ink);font-weight:600;word-break:break-all}
 .kn-btn{display:flex;width:100%;align-items:center;justify-content:center;gap:10px;height:44px;border-radius:8px;border:1px solid var(--kn-line);background:#fff;color:var(--kn-ink);font:600 14px/1 'Plus Jakarta Sans',system-ui,sans-serif;cursor:pointer;transition:background .15s,border-color .15s}
