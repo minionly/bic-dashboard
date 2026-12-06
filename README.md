@@ -52,7 +52,7 @@ Firestore rules là nơi chặn thật. Giao diện chỉ hiển thị theo kế
 ## Thiết lập Firebase (một lần)
 
 1. Authentication → Sign-in method: bật Google; bật Email/Password và mục Email link (passwordless sign-in).
-2. Authentication → Settings → Authorized domains: thêm tên miền GitHub Pages (ví dụ `tranngockhoinguyen.github.io`).
+2. Authentication → Settings → Authorized domains: thêm tên miền GitHub Pages (ví dụ `minionly.github.io`).
 3. Firestore Database → tạo ở chế độ Production → Rules: dán nội dung `firestore.rules` → Publish.
 4. Dán `firebaseConfig` vào `config.json`, điền `owner`, push.
 
