@@ -72,3 +72,9 @@
 @media (max-width:560px){.kn-card{padding:24px 18px 18px}.kn-sh,.kn-tabs,.kn-body{padding-left:16px;padding-right:16px}#kn-chip .e{max-width:120px}}
 body:has(#kn-chip){padding-bottom:64px}
 @media (max-width:560px){#kn-chip .e{display:none}}
+
+.kn-daily{margin:6px 0 18px;padding:14px 0 16px;border-bottom:1px solid #e3ecea}
+.kn-tbl{width:100%;border-collapse:collapse;margin-top:12px;font-size:13px}
+.kn-tbl th,.kn-tbl td{padding:6px 8px;border-bottom:1px solid #e3ecea;text-align:left}
+.kn-tbl .n,.kn-tbl th:nth-child(n+4){text-align:right;font-variant-numeric:tabular-nums}
+.kn-mut{color:#5b6f6c;font-size:12.5px}

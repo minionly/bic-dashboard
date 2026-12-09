@@ -956,3 +956,9 @@ button.cd-r:hover:not(:disabled){background:#fff}button.cd-r:focus-visible{outli
 @container (max-width:720px){.pz-chart{overflow-x:auto;-webkit-overflow-scrolling:touch}.pz-lg{position:sticky;left:0}}
 .xdv-r{grid-template-columns:minmax(0,1.5fr) minmax(36px,.85fr) auto}
 @container (max-width:760px){.pz-st{order:-1}}
+
+/* v36 · chọn tháng của thẻ Tăng trưởng */
+.card-h .gw-sel{height:28px;padding:0 26px 0 10px;border:1px solid rgba(255,255,255,.38);border-radius:8px;background:rgba(255,255,255,.12) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.4'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 7px center/12px;color:#fff;font:inherit;font-size:12px;font-weight:600;appearance:none;-webkit-appearance:none;cursor:pointer}
+.card-h .gw-sel option{color:#111;background:#fff}
+.card-h .gw-sel:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}

@@ -38,7 +38,7 @@ def font_face():
 def page():
     s = rd(SRC, 'template.html')
     css = '\n'.join(rd(SRC, n) for n in ('asst.css', 'panels.css', 'pro.css', 'dash.css', 'motion.css'))
-    ana = '\n'.join(rd(SRC, n) for n in ('analytics.js', 'dash.js', 'trend.js', 'ops.js', 'hero.js', 'hero_year.js', 'cum.js', 'exec.js'))
+    ana = '\n'.join(rd(SRC, n) for n in ('ingest.js', 'analytics.js', 'dash.js', 'trend.js', 'ops.js', 'hero.js', 'hero_year.js', 'cum.js', 'exec.js'))
     asst = '\n'.join(rd(SRC, n) for n in ('asst-engine.js', 'asst-ai.js', 'asst-ui.js'))
     for tok in ('/*__FONT_FACE__*/', '/*__ASST_CSS__*/', '/*__ANALYTICS_JS__*/', '/*__ASST_JS__*/', '__BIC_DATA__'):
         assert tok in s, tok

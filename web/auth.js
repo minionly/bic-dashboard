@@ -22,7 +22,7 @@
     data: new Promise(function (r) { resolveData = r; })
   };
 
-  var F = null, user = null, me = null, view = '', lastErr = '';
+  var F = null, user = null, me = null, view = '', lastErr = '', curRaw = null;
 
   /* ---------- DOM ---------- */
   function el(tag, attrs) {
@@ -225,6 +225,7 @@
     .then(function () { return F.getDoc(F.doc(F.db, 'data', 'current')); }).then(function (s) {
       if (!s.exists()) { chip(); return show('empty'); }
       return loadData(s.data()).then(function (raw) {
+        curRaw = raw;
         resolveData(raw);
         logEntry('visits', 'open');
         // Chờ React dựng xong rồi mới gỡ cổng
@@ -366,7 +367,8 @@
           el('div', null, el('b', { text: fmtBytes(m.raw || 0) }), 'dung lượng gốc'),
           el('div', null, el('b', { text: String(m.n) }), 'mảnh trên Firestore')) : el('p', { text: 'Chưa có dữ liệu.' }),
         m ? el('p', { text: 'Tệp: ' + (m.name || '') + ' · người nạp: ' + (m.by || '') }) : null,
-        el('h3', { text: 'Nạp tệp mới' }),
+        me.owner && curRaw && curRaw.schema_version === 'bic-real-v1' ? daily(m) : null,
+        el('h3', { text: me.owner && curRaw && curRaw.schema_version === 'bic-real-v1' ? 'Thay toàn bộ dữ liệu' : 'Nạp tệp mới' }),
         me.owner ? el('div', null,
           el('p', { text: 'Chọn tệp JSON dữ liệu (cùng định dạng tệp đang dùng), hoặc bản nén .json.gz. Tệp được nén rồi lưu trên Firestore; chỉ người được cấp quyền tải được. Dữ liệu cũ bị thay ngay khi nạp xong.' }),
           file, go, stat)
@@ -374,9 +376,10 @@
     }).catch(function (e) { fill(body, el('div', { 'class': 'kn-err', text: msg(e) })); });
   }
 
+  function stepper(stat) { return function (t, pct) { stat.replaceChildren(el('p', { style: 'margin-top:12px', text: t }), el('div', { 'class': 'kn-bar' }, el('i', { style: 'width:' + pct + '%' }))); }; }
   function upload(f, old, btn, stat) {
     btn.disabled = true;
-    function step(t, pct) { stat.replaceChildren(el('p', { style: 'margin-top:12px', text: t }), el('div', { 'class': 'kn-bar' }, el('i', { style: 'width:' + pct + '%' }))); }
+    var step = stepper(stat);
     step('Đang đọc tệp…', 5);
     var read = /\.gz$/i.test(f.name)
       ? f.arrayBuffer().then(function (b) { return gunzip(new Uint8Array(b)); }).then(function (b) { return new TextDecoder('utf-8').decode(b); })
@@ -384,8 +387,17 @@
     read.then(function (txt) {
       var raw;
       try { raw = JSON.parse(txt); } catch (e) { throw new Error('Tệp không phải JSON hợp lệ.'); }
-      if (!raw || typeof raw !== 'object' || (!raw.operational && !raw.facts && !raw.companies && !raw.meta))
+      if (!raw || typeof raw !== 'object' || (!raw.operational && !raw.facts && !raw.companies && !raw.meta && raw.schema_version !== 'bic-real-v1'))
         throw new Error('Tệp không giống dữ liệu dashboard BIC (thiếu operational/companies).');
+      return putData(raw, f.name, old, btn, stat);
+    }).catch(function (e) {
+      btn.disabled = false;
+      stat.replaceChildren(el('div', { 'class': 'kn-err', text: msg(e) }));
+    });
+  }
+  function putData(raw, name, old, btn, stat) {
+    var step = stepper(stat);
+    return Promise.resolve().then(function () {
       var min = JSON.stringify(raw);
       step('Đang nén…', 15);
       return gzip(min).then(function (gz) { return { gz: gz, rawLen: new TextEncoder().encode(min).length }; });
@@ -399,7 +411,7 @@
         });
       }
       return next().then(function () {
-        return F.setDoc(F.doc(F.db, 'data', 'current'), { ver: ver, n: n, gz: true, bytes: r.gz.length, raw: r.rawLen, name: f.name, by: me.email, at: F.serverTimestamp() });
+        return F.setDoc(F.doc(F.db, 'data', 'current'), { ver: ver, n: n, gz: true, bytes: r.gz.length, raw: r.rawLen, name: name, by: me.email, at: F.serverTimestamp() });
       }).then(function () {
         if (!old || !old.ver) return;
         var dels = [];
@@ -409,10 +421,109 @@
         stat.replaceChildren(el('p', { 'class': 'kn-ok', text: 'Đã nạp ' + fmtBytes(r.rawLen) + ' (nén còn ' + fmtBytes(r.gz.length) + '). ' }),
           el('button', { 'class': 'kn-btn pri', type: 'button', style: 'width:auto;padding:0 18px;margin-top:8px', text: 'Tải lại trang để xem dữ liệu mới', on: { click: function () { location.reload(); } } }));
       });
-    }).catch(function (e) {
-      btn.disabled = false;
-      stat.replaceChildren(el('div', { 'class': 'kn-err', text: msg(e) }));
     });
+  }
+
+  /* ---------- Nạp số hằng ngày (bic-real-v1): đọc tệp ngay trên máy, chỉ gửi bảng tổng lên ---------- */
+  var XLSX_URL = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+  function loadXlsx() {
+    if (window.XLSX) return Promise.resolve(window.XLSX);
+    return new Promise(function (ok, no) {
+      var sc = document.createElement('script'); sc.src = XLSX_URL;
+      sc.onload = function () { ok(window.XLSX); }; sc.onerror = function () { no(new Error('Không tải được thư viện đọc Excel. Kiểm tra mạng rồi thử lại.')); };
+      document.head.appendChild(sc);
+    });
+  }
+  function vnd(v) { return (v / 1e9).toFixed(2).replace('.', ',') + ' tỷ'; }
+  function readFile(f, source, opt, onPct) {
+    var B = window.BICIngest, out = [], H = null, rows = 0;
+    var o = { uid2code: opt.uid2code, polMap: opt.polMap, source: source };
+    function onRow(r) { if (!H) { H = B.headerMap(r); return; } if (r.length < 2) return; rows++; var x = B.normalize(r, H, o); if (x) out.push(x); }
+    function check() { if (!H || (H.date == null) || (H.money == null && H.amount == null)) throw new Error(f.name + ': không thấy cột reporting_date hoặc cột tiền. Đây có phải tệp DTPS/005 của BIC không?'); return { recs: out, rows: rows }; }
+    if (/\.xlsx?$/i.test(f.name)) {
+      return loadXlsx().then(function (X) { return f.arrayBuffer().then(function (b) {
+        var wb = X.read(new Uint8Array(b), { type: 'array', dense: true });
+        var aoa = X.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true, defval: '' });
+        aoa.forEach(function (r) { onRow(r.map(function (v) { return v; })); }); onPct(100); return check();
+      }); });
+    }
+    var p = new B.CsvParser(onRow), done = 0, total = f.size || 1;
+    var reader = f.stream().getReader(), dec = new TextDecoder('utf-8'), first = true;
+    function pump() {
+      return reader.read().then(function (r) {
+        if (r.done) { var t = dec.decode(); if (t) p.push(t); p.end(); onPct(100); return check(); }
+        done += r.value.length; var s = dec.decode(r.value, { stream: true });
+        if (first) { first = false; if (s.charCodeAt(0) === 0xFEFF) s = s.slice(1); }
+        p.push(s); onPct(done / total * 100); return pump();
+      });
+    }
+    return pump();
+  }
+  function daily(meta) {
+    var B = window.BICIngest, ds = curRaw;
+    var box = el('div', { 'class': 'kn-daily' });
+    var file = el('input', { type: 'file', multiple: 'multiple', accept: '.csv,.xlsx,.xls', 'class': 'kn-in', style: 'padding:9px 12px;height:auto' });
+    var stat = el('div');
+    var go = el('button', { 'class': 'kn-btn pri', type: 'button', text: 'Đọc tệp', style: 'width:auto;padding:0 18px', on: { click: function () {
+      var fs = Array.prototype.slice.call(file.files || []);
+      if (!fs.length) return stat.replaceChildren(el('div', { 'class': 'kn-err', text: 'Chọn tệp DTPS tháng hiện tại và/hoặc tệp 005.' }));
+      go.disabled = true;
+      var is005 = function (f) { return /005/.test(f.name); };
+      var order = fs.filter(function (f) { return !is005(f); }).concat(fs.filter(is005));   // đọc DTPS trước để tra CTTV, kênh cho 005
+      var opt = { uid2code: ds.uid2code || {}, polMap: new Map() }, all = [], info = [], i = 0;
+      var step = stepper(stat);
+      function next() {
+        if (i >= order.length) return Promise.resolve();
+        var f = order[i], src = is005(f) ? 'DT005' : 'DTPS';
+        return readFile(f, src, opt, function (pc) { step('Đang đọc ' + f.name + ' (' + (i + 1) + '/' + order.length + ')…', (i + pc / 100) / order.length * 100); }).then(function (r) {
+          if (src === 'DTPS') B.policyMap(r.recs, opt.polMap);
+          r.recs.forEach(function (x) { all.push(x); });
+          info.push({ name: f.name, src: src, rows: r.rows, rev: r.recs.length }); i++; return next();
+        });
+      }
+      next().then(function () { go.disabled = false; preview(all, info); }).catch(function (e) { go.disabled = false; stat.replaceChildren(el('div', { 'class': 'kn-err', text: msg(e) })); });
+    } } });
+    function have(line, month) {
+      var t = 0; ds.dtps.forEach(function (r) { if (r[0].slice(0, 7) === month && B.lineOf(ds.cells[r[1]][1]) === line) t += r[2] + r[3] + r[4]; }); return t;
+    }
+    function preview(all, info) {
+      var S = B.summarize(all), checks = [];
+      var asOfDef = S.maxDd || [S.maxRd.MOTOR, S.maxRd.MISC].sort().pop() || ds.as_of;
+      var asOf = el('input', { type: 'date', 'class': 'kn-in', value: asOfDef, style: 'width:auto;height:36px;padding:0 10px' });
+      var rows = S.list.filter(function (o) { return o.src === 'DTPS'; }).map(function (o) {
+        var cb = el('input', { type: 'checkbox' }); cb.checked = !!o.def; checks.push({ cb: cb, o: o });
+        return el('tr', null, el('td', null, cb), el('td', { text: o.line === 'MOTOR' ? 'Xe cơ giới' : 'Con người, TN-HH' }), el('td', { text: o.month }),
+          el('td', { 'class': 'n', text: String(o.n) }), el('td', { 'class': 'n', text: vnd(o.v) }), el('td', { 'class': 'n', text: vnd(have(o.line, o.month)) }));
+      });
+      var n5 = all.filter(function (r) { return r.src === 'DT005'; }), has5 = info.some(function (x) { return x.src === 'DT005'; });
+      var apply = el('button', { 'class': 'kn-btn pri', type: 'button', text: 'Cập nhật dashboard', style: 'width:auto;padding:0 18px;margin-top:12px', on: { click: function () {
+        var a = asOf.value; if (!/^\d{4}-\d{2}-\d{2}$/.test(a)) return note.replaceChildren(el('div', { 'class': 'kn-err', text: 'Chọn ngày dữ liệu.' }));
+        var months = { MOTOR: [], MISC: [] };
+        checks.forEach(function (c) { if (c.cb.checked) months[c.o.line].push(c.o.month); });
+        if (!months.MOTOR.length && !months.MISC.length && !has5) return note.replaceChildren(el('div', { 'class': 'kn-err', text: 'Chưa chọn tháng nào để thay.' }));
+        var nd = JSON.parse(JSON.stringify(ds)); delete nd._cix;
+        nd.as_of = a; nd.cur = a.slice(0, 7);
+        var nT = B.replaceDTPS(nd, all, months), st5 = has5 ? B.replace005(nd, all) : null;
+        if (!has5 && nd.cur !== ds.cur) nd.d005 = [];
+        delete nd._cix;
+        nd.log = (nd.log || []).concat([{ at: new Date().toISOString(), by: me.email, files: info, months: months, as_of: a, d005: st5 }]).slice(-60);
+        apply.disabled = true;
+        putData(nd, 'Nạp hằng ngày ' + a + ' · ' + info.map(function (x) { return x.name; }).join(', '), meta, apply, note).then(function () { curRaw = nd; }).catch(function (e) { apply.disabled = false; note.replaceChildren(el('div', { 'class': 'kn-err', text: msg(e) })); });
+      } } });
+      var note = el('div');
+      stat.replaceChildren(
+        el('p', { text: info.map(function (x) { return x.name + ': ' + x.rows + ' dòng, ' + x.rev + ' dòng doanh thu'; }).join(' · ') }),
+        rows.length ? el('table', { 'class': 'kn-tbl' }, el('thead', null, el('tr', null, ['Thay', 'Nhóm', 'Tháng', 'Dòng', 'Doanh thu trong tệp', 'Đang có'].map(function (t) { return el('th', { text: t }); }))), el('tbody', null, rows)) : null,
+        rows.length ? el('p', { 'class': 'kn-mut', text: 'Tháng được đánh dấu sẽ thay toàn bộ số DTPS cũ của nhóm đó. Mặc định: Xe = tháng mới nhất; Con người = các kỳ có bút toán ghi trong tháng mới nhất.' }) : null,
+        has5 ? el('p', { text: 'Tệp 005: ' + n5.length + ' dòng doanh thu. Chỉ giữ dòng thuộc tháng của ngày dữ liệu và không sau ngày đó; thay toàn bộ 005 cũ.' }) : null,
+        el('label', { style: 'display:flex;gap:10px;align-items:center;margin-top:10px' }, el('span', { text: 'Ngày dữ liệu' }), asOf),
+        apply, note);
+    }
+    box.append(el('h3', { text: 'Nạp số hằng ngày' }),
+      el('p', { text: 'Chọn tệp DTPS tháng hiện tại (CSV) và tệp 005 (Excel hoặc CSV), có thể chọn nhiều tệp một lúc. Trình duyệt đọc tệp ngay trên máy này; chỉ bảng tổng theo ngày × CTTV × nghiệp vụ × kênh được gửi lên, không gửi số đơn hay thông tin khách hàng.' }),
+      el('p', { 'class': 'kn-mut', text: 'Dữ liệu hiện tại đến ' + ds.as_of + '. Tên tệp có "005" được hiểu là tệp 005.' }),
+      file, go, stat);
+    return box;
   }
 
   /* ---------- Khởi động ---------- */

@@ -4,9 +4,10 @@
 function cumStats(M,flt){
   const S=M.pc;if(!S||!S.ops)return null;const key=(flt.product||'')+'|'+(flt.channel||'');S._cs=S._cs||new Map();if(S._cs.has(key))return S._cs.get(key);
   const Mo=S.Mo,b=(S.Y-S.Y0)*12,iLy=b+Mo-1-12;const m=new Map();
+  const F=REAL&&S===M.syn?PLAN_FRAC:1;   // tháng đang chạy: mốc và cùng kỳ tính phần tương ứng số ngày làm việc đã qua
   for(const c of S.cells){if(!matchPC(c,flt))continue;let o=m.get(c.co);if(!o){o={v:0,pm:0,ytd:0,pYtd:0,pYear:0,ly:0,lyYtd:0,inc:0,earned:0};m.set(c.co,o);}
-    const h=S.hist.get(c.k);o.v+=c.act;o.pm+=c.plan;for(let k=1;k<=12;k++){o.pYear+=c.planY[k];if(k<=Mo){o.ytd+=c.actY[k];o.pYtd+=c.planY[k];}}
-    if(h&&iLy>=0){if(!isNaN(h[iLy]))o.ly+=h[iLy];for(let k=0;k<Mo;k++){const x=h[b-12+k];if(!isNaN(x))o.lyYtd+=x;}}}
+    const h=S.hist.get(c.k);o.v+=c.act;o.pm+=c.plan*F;for(let k=1;k<=12;k++){o.pYear+=c.planY[k];if(k<=Mo){o.ytd+=c.actY[k];o.pYtd+=c.planY[k]*(k===Mo?F:1);}}
+    if(h&&iLy>=0){if(!isNaN(h[iLy]))o.ly+=h[iLy]*F;for(let k=0;k<Mo;k++){const x=h[b-12+k];if(!isNaN(x))o.lyYtd+=x*(k===Mo-1?F:1);}}}
   // bồi thường theo CTTV × nghiệp vụ (không chia theo kênh)
   const t=S.ops.op.claims_monthly;if(t){const I=Object.fromEntries(t.columns.map((c,i)=>[c,i]));for(const r of t.rows){if(r[I.month]!==S.period||(flt.product&&r[I.product_id]!==flt.product))continue;const o=m.get(String(r[I.company_id]));if(o){o.inc+=r[I.incurred_vnd]||0;o.earned+=r[I.earned_vnd]||0;}}}
   S._cs.set(key,m);return m;
@@ -35,7 +36,8 @@ function ClusterTable({M,flt,setFlt,onOpen}){
   const srt=a=>a.slice().sort((x,y)=>{const u=x[sort.k],v=y[sort.k];if(sort.k==='label')return sort.d*String(u).localeCompare(String(v),'vi');if(u==null)return 1;if(v==null)return -1;return sort.d*(u-v);});
   const rows=srt(one?cosOf(flt.cluster).map(coRow):M.clusterIds.map(id=>({id,cl:true,label:clusterLabel(id),...cumAgg(st,cosOf(id).map(c=>c.id))})).filter(r=>r.n));
   const tot=cumAgg(st,(one?cosOf(flt.cluster):M.companies).map(c=>c.id));
-  const COLS=[['label',one?'CTTV':'Cụm',0,''],['v','Phí tháng '+S.Mo,0,'src'],['pM','% KH tháng '+S.Mo,0,'src'],
+  const COLS=REAL?[['label',one?'CTTV':'Cụm',0,''],['v','Phí tháng '+S.Mo+(AS_OF?' đến '+AS_OF:''),0,''],['pM','% '+planWord(flt),0,''],['g','So cùng kỳ',0,''],['ytd','Lũy kế từ 1/1',0,''],['pPk','% mốc lũy kế',0,'']]
+    :[['label',one?'CTTV':'Cụm',0,''],['v','Phí tháng '+S.Mo,0,'src'],['pM','% KH tháng '+S.Mo,0,'src'],
     ['g','So cùng kỳ',1,'sim'],['ytd','Lũy kế từ 1/1',1,'sim'],['pPk','% KH phân khai',1,'sim'],['pY','% KH năm',1,'sim'],['lr','Bồi thường',1,'sim']].filter(c=>sim||!c[2]);
   const th=([k,t,,tag])=>html`<th key=${k} class=${k==='label'?'':'n'} aria-sort=${sort.k===k?(sort.d<0?'descending':'ascending'):'none'}><button type="button" class=${'sortb'+(sort.k===k?' on':'')} onClick=${()=>setSort(s=>({k,d:s.k===k?-s.d:(k==='label'?1:-1)}))} aria-label=${'Sắp xếp theo '+t}>${t}${tag==='sim'?html`<i class="dotc sim" title="Dữ liệu mô phỏng"></i>`:tag==='src'?html`<i class="dotc src" title="Số có nguồn"></i>`:null}<span class="ar" aria-hidden="true">${sort.k===k?(sort.d<0?'▼':'▲'):''}</span></button></th>`;
   const cell=(r,k)=>k==='v'?moneyShort(r.v):k==='ytd'?moneyShort(r.ytd)
@@ -45,13 +47,13 @@ function ClusterTable({M,flt,setFlt,onOpen}){
     <td>${r.cl?html`<button type="button" class="rowb" aria-expanded=${open[r.id]?'true':'false'} onClick=${()=>setOpen({...open,[r.id]:!open[r.id]})} aria-label=${r.label+': '+(open[r.id]?'thu gọn':'xem các CTTV trong cụm')}><span class="car" aria-hidden="true">${open[r.id]?'▾':'▸'}</span>${r.label}<small>${r.n} CTTV</small></button>`
       :html`<button type="button" class="rowb" onClick=${()=>onOpen(r.id)} aria-label=${'Mở trang '+r.co.name}>${r.label}</button>`}</td>
     ${COLS.slice(1).map(([k])=>html`<td key=${k} class="n">${cell(r,k)}</td>`)}</tr>`;
-  return html`<${Card} id="h-cltab" cls="d12" icon=${DI.list} title=${(one?'So sánh các CTTV trong '+clusterLabel(flt.cluster):'So sánh 10 cụm')+(sl?' · '+sl:'')}
-    right=${one?html`<button type="button" class="hbtn" onClick=${()=>setFlt({...flt,cluster:'',company:''})}>Về 10 cụm${I.chev}</button>`:null}>
+  return html`<${Card} id="h-cltab" cls="d12" icon=${DI.list} title=${(one?'So sánh các CTTV trong '+clusterLabel(flt.cluster):'So sánh '+M.clusterIds.length+' cụm')+(sl?' · '+sl:'')}
+    right=${one?html`<button type="button" class="hbtn" onClick=${()=>setFlt({...flt,cluster:'',company:''})}>Về các cụm${I.chev}</button>`:null}>
     <p class="hsub">Bấm tiêu đề cột để xếp từ cao xuống thấp hoặc ngược lại. ${one?'Bấm một CTTV để mở trang chi tiết.':'Bấm một cụm để mở các CTTV bên trong.'} <i class="dotc src"></i> số có nguồn${sim?html` · <i class="dotc sim"></i> dữ liệu mô phỏng`:' · các cột lũy kế năm, cùng kỳ, bồi thường chỉ hiện ở chế độ đủ màn hình'}.</p>
     <div class="tw2"><table class="t2 wide cltab"><thead><tr>${COLS.map(th)}</tr></thead>
       <tbody>${rows.map(r=>[tr(r),r.cl&&open[r.id]?srt(cosOf(r.id).map(coRow)).map(x=>tr(x,true)).concat([html`<tr key=${'f'+r.id} class="sub act"><td colspan=${COLS.length}><button type="button" class="linkish" onClick=${()=>setFlt({...flt,cluster:r.id,company:''})}>Lọc cả trang theo ${r.label}</button></td></tr>`]):null])}</tbody>
       <tfoot><tr><td>${one?'Cả '+clusterLabel(flt.cluster):'Toàn hệ thống'}</td>${COLS.slice(1).map(([k])=>html`<td key=${k} class="n">${cell(tot,k)}</td>`)}</tr></tfoot></table></div>
-    <p class="cap">% KH tháng = phí tạm tính tháng ÷ ${planWord(flt)}; cụm = tổng phí ÷ tổng kế hoạch. Màu: xanh lớn hơn ${LVL_HI}%, vàng ${LVL_LO}–${LVL_HI}%, đỏ nhỏ hơn ${LVL_LO}%; ✓ là đạt từ 100%.${sim?html` Cột mô phỏng: tăng trưởng = phí tháng ${S.Mo}/${S.Y} so với tháng ${S.Mo}/${S.Y-1}; % KH phân khai lũy kế = phí từ 1/1 ÷ kế hoạch các tháng 1–${S.Mo}; % KH năm = phí từ 1/1 ÷ kế hoạch cả năm; tỷ lệ bồi thường = phát sinh ÷ phí được hưởng, theo CTTV × nghiệp vụ${flt.channel?', không theo bộ lọc kênh':''}. Cột bồi thường không tô màu và không dùng để xếp loại đơn vị: KPI chính thức chờ BIC đối soát.`:''}</p><//>`;
+    ${REAL?html`<p class="cap">% mốc = phí ÷ ${planWord(flt)}; cụm = tổng phí ÷ tổng mốc.${AS_OF?' Tháng đang chạy: mốc và số cùng kỳ lấy phần tương ứng số ngày làm việc đã qua, nên cột So cùng kỳ là ước tính.':''} Mốc tạm = bình quân 3 tháng liền trước, chưa phải kế hoạch BIC. Màu: xanh lớn hơn ${LVL_HI}%, vàng ${LVL_LO}–${LVL_HI}%, đỏ nhỏ hơn ${LVL_LO}%.</p>`:html`<p class="cap">% KH tháng = phí tạm tính tháng ÷ ${planWord(flt)}; cụm = tổng phí ÷ tổng kế hoạch. Màu: xanh lớn hơn ${LVL_HI}%, vàng ${LVL_LO}–${LVL_HI}%, đỏ nhỏ hơn ${LVL_LO}%; ✓ là đạt từ 100%.${sim?html` Cột mô phỏng: tăng trưởng = phí tháng ${S.Mo}/${S.Y} so với tháng ${S.Mo}/${S.Y-1}; % KH phân khai lũy kế = phí từ 1/1 ÷ kế hoạch các tháng 1–${S.Mo}; % KH năm = phí từ 1/1 ÷ kế hoạch cả năm; tỷ lệ bồi thường = phát sinh ÷ phí được hưởng, theo CTTV × nghiệp vụ${flt.channel?', không theo bộ lọc kênh':''}. Cột bồi thường không tô màu và không dùng để xếp loại đơn vị: KPI chính thức chờ BIC đối soát.`:''}</p>`}<//>`;
 }
 
 /* ---------- Xu hướng 3 năm: một đường liền hoặc so từng năm; phí hoặc tỷ lệ bồi thường; tổng hoặc theo nghiệp vụ ---------- */
@@ -82,7 +84,7 @@ function Trend3Y({M,flt,inScope,scopeName}){
   const nm=k0==='all'?(fixed?M.prodName[fixed]:'tất cả nghiệp vụ'):M.prodName[k0];
   const seg=(val,set,opts,label)=>html`<span class="seg dimseg" role="group" aria-label=${label}>${opts.map(([k,t])=>html`<button type="button" key=${k} aria-pressed=${val===k?'true':'false'} onClick=${()=>set(k)}>${t}</button>`)}</span>`;
   return html`<${Card} id="h-tr3" cls="d12" icon=${DI.trend} title=${'Xu hướng 3 năm · '+scopeName} right=${html`<${SynTag} on=${true} />`}>
-    <div class="tr3-ctl">${seg(met,setMet,[['rev','Phí'],['lr','Tỷ lệ bồi thường']],'Chỉ tiêu')}${seg(mode,setMode,[['line','Một đường liền 3 năm'],['year','So từng năm']],'Kiểu xem')}
+    <div class="tr3-ctl">${(REAL?null:seg(met,setMet,[['rev','Phí'],['lr','Tỷ lệ bồi thường']],'Chỉ tiêu'))}${seg(mode,setMode,[['line','Một đường liền 3 năm'],['year','So từng năm']],'Kiểu xem')}
       ${fixed?html`<span class="tr3-fx">Đang theo bộ lọc: ${M.prodName[fixed]}</span>`:seg(mode==='year'&&ser==='split'?'all':ser,setSer,[['all','Tổng'],...(mode==='line'?[['split','Tách 3 nghiệp vụ']]:[]),...X.prods.map(p=>[p,M.prodName[p]])],'Nghiệp vụ')}
       ${mode==='line'?seg(zoom,setZoom,[[36,'3 năm'],[24,'24 tháng'],[12,'12 tháng']],'Thu phóng'):null}</div>
     <p class="hsub"><b>${met==='rev'?'Phí':'Tỷ lệ bồi thường'} ${nm} ${lab(Lm)}: ${fmt(v)}</b>${!isNaN(ly)&&ly?(met==='rev'?', '+sgnPct((v-ly)/ly*100)+' so với '+lab(Lm-12)+' ('+moneyShort(ly)+')':', '+(v-ly>=0?'+':MINUS)+nf(1,1).format(Math.abs(v-ly))+' điểm % so với '+lab(Lm-12)+' ('+pct(ly)+')'):''}. ${dir?'Ba tháng gần nhất '+dir+' so với ba tháng liền trước (bình quân '+fmt(r3)+' so với '+fmt(p3)+'). ':''}${met==='rev'&&ytdL>0?'Lũy kế từ đầu năm '+moneyShort(ytd)+', '+sgnPct((ytd-ytdL)/ytdL*100)+' so với cùng kỳ năm trước.':''}</p>
@@ -96,7 +98,7 @@ function Trend3Y({M,flt,inScope,scopeName}){
       ${xs.map((_,j)=>html`<rect key=${j} class="hitc" x=${x(j)-(W-L-R)/Math.max(1,xs.length-1)/2} y=${T} width=${(W-L-R)/Math.max(1,xs.length-1)} height=${H-T-B} onMouseEnter=${()=>setHot(j)} onClick=${()=>setHot(j)}/>`)}
     </svg></div>
     <p class="hlg">${lines.map(l=>html`<span key=${l.k}><i class="sq" style=${{background:l.col}}></i>${l.name}${hot!=null?html`: <b>${fmt(l.pts[hot])}</b>`:null}</span>`)}<span class="tr3-at">${hot!=null?(mode==='line'?lab(xs[hot]):'Tháng '+(hot+1)):'Rê chuột hoặc chạm vào biểu đồ để đọc số từng tháng'}</span></p>
-    <p class="cap"><b>Có kỳ mô phỏng.</b> ${met==='rev'?'Tổng phí '+lab(X.last)+' khớp tệp BIC bàn giao; phí các tháng khác là dữ liệu mô phỏng.':'Tỷ lệ bồi thường = phát sinh ÷ phí được hưởng, toàn bộ là dữ liệu mô phỏng, theo CTTV × nghiệp vụ'+(flt.channel?'; bộ lọc kênh '+flt.channel+' không áp dụng':'')+'.'} Xu hướng theo ngày và theo tuần của một kỳ nằm ở thẻ Xu hướng doanh thu trên tab Tổng quan.</p><//>`;
+    <p class="cap">${REAL?html`Số BIC theo quy tắc tạm.${AS_OF?' Tháng '+lab(X.last)+' mới tính đến '+AS_OF+', nên điểm cuối thấp hơn các tháng đã chốt.':''} Xu hướng theo ngày của tháng đang chạy nằm ở thẻ Tốc độ trên tab Tổng quan.`:html`<b>Có kỳ mô phỏng.</b> ${met==='rev'?'Tổng phí '+lab(X.last)+' khớp tệp BIC bàn giao; phí các tháng khác là dữ liệu mô phỏng.':'Tỷ lệ bồi thường = phát sinh ÷ phí được hưởng, toàn bộ là dữ liệu mô phỏng, theo CTTV × nghiệp vụ'+(flt.channel?'; bộ lọc kênh '+flt.channel+' không áp dụng':'')+'.'} Xu hướng theo ngày và theo tuần của một kỳ nằm ở thẻ Xu hướng doanh thu trên tab Tổng quan.`}</p><//>`;
 }
 
 /* ---------- Cơ cấu phí theo nghiệp vụ của từng cụm (số có nguồn, kỳ chốt) ---------- */

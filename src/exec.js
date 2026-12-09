@@ -7,6 +7,7 @@ const PACE_HI=105;
 const paceState=r=>r==null?null:r>=PACE_HI?'up':r>=100?'ok':'bad';
 const PACE_T={up:'Vượt tốc độ',ok:'Đủ tốc độ',bad:'Kém tốc độ'};
 const gPct=p=>p==null||!isFinite(p)?'—':(p>0?'+':p<0?MINUS:'')+nf(1,1).format(Math.abs(p))+'%';
+const KHW=()=>REAL?'mốc tạm':'kế hoạch';
 const gM=v=>Math.abs(v)<1e6?'0':signM(v);
 const coLabel=(M,k)=>M.coById.get(k).name.replace(/^BIC /,'');
 
@@ -21,16 +22,18 @@ function paceRows(M,pred,D){
   return {ok,el,N,rem:N-el,sys:fin({mtd,P}),co:list('co'),nv:list('nv'),ch:list('ch')};
 }
 
-/* Phí tháng đang xem so với cùng kỳ năm trước và tháng liền trước, theo công ty, nghiệp vụ, kênh. Số kỳ trước là mô phỏng. */
-function growthRows(M,pred){
-  const S=M.syn,iC=(S.Y-S.Y0)*12+S.Mo-1,iL=iC-12,iP=iC-1;
+/* Phí của tháng mi (chỉ số tháng trong lịch vận hành) so với cùng kỳ năm trước và tháng liền trước, theo công ty, nghiệp vụ, kênh. */
+function growthMonths(M){const O=M.ops,S=M.syn;if(!O)return [];const cur=O.mIdx.get(S.period);
+  const partial=S.asOfDefault<S.nDays;const out=[];for(let i=cur-(partial?1:0);i>=Math.max(0,cur-24);i--)out.push(i);return out;}
+function growthRows(M,pred,mi){
+  const O=M.ops,mo=O.months[mi],Y=+mo.slice(0,4),Mo=+mo.slice(5,7),iL=mi-12,iP=mi-1,pM=Mo===1?12:Mo-1,pY=Mo===1?Y-1:Y;
   const g={co:new Map(),nv:new Map(),ch:new Map()};const T={cur:0,ly:0,pm:0,ytd:0,ytdLy:0};
-  for(const c of S.cells){if(!pred(c))continue;const h=S.hist.get(c.k);const at=i=>h&&i>=0?(h[i]||0):0;
-    const a=c.act||0,l=at(iL),p=at(iP);T.cur+=a;T.ly+=l;T.pm+=p;T.ytd+=a;T.ytdLy+=l;
-    for(let m=1;m<S.Mo;m++){T.ytd+=at(iC-S.Mo+m);T.ytdLy+=at(iL-S.Mo+m);}
+  for(const c of O.cells){if(!pred(c))continue;const h=O.hist.get(c.k);const at=i=>h&&i>=0&&!isNaN(h[i])?h[i]:0;
+    const a=at(mi),l=at(iL),p=at(iP);if(!a&&!l&&!p)continue;T.cur+=a;T.ly+=l;T.pm+=p;
+    for(let m=0;m<Mo;m++){T.ytd+=at(mi-m);T.ytdLy+=at(iL-m);}
     for(const [d,k] of [['co',c.co],['nv',c.p],['ch',c.ch]]){let o=g[d].get(k);if(!o){o={k,cur:0,ly:0,pm:0};g[d].set(k,o);}o.cur+=a;o.ly+=l;o.pm+=p;}}
   const list=d=>[...g[d].values()].filter(o=>!(d==='ch'&&HIDE_CH.has(o.k)));
-  return {T,co:list('co'),nv:list('nv'),ch:list('ch'),mNow:S.Mo+'/'+S.Y,mLy:S.Mo+'/'+(S.Y-1),mPm:S.pM+'/'+S.pY};
+  return {T,Mo,Y,co:list('co'),nv:list('nv'),ch:list('ch'),mNow:Mo+'/'+Y,mLy:Mo+'/'+(Y-1),mPm:pM+'/'+pY,per:mo};
 }
 
 /* Thanh lệch hai phía quanh trục 0: âm màu đỏ, dương màu xanh. */
@@ -66,8 +69,8 @@ function PaceBoard({M,flt,setFlt,D,setD,onOpen,inScope,scopeName}){
     label:d==='co'?coLabel(M,o.k):d==='nv'?(M.prodName[o.k]||o.k):o.k,
     sel:d==='nv'?flt.product===o.k:d==='ch'?flt.channel===o.k:false,
     onClick:d==='co'?()=>onOpen(o.k):d==='nv'?()=>setFlt({...flt,product:flt.product===o.k?'':o.k}):()=>setFlt({...flt,channel:flt.channel===o.k?'':o.k}),
-    tip:(ended?'Phí cả tháng ':'Dự báo hết tháng ')+mS(o.fc)+' · kế hoạch '+mS(o.P)+(o.r!=null?' · '+pct(o.r,0):''),
-    aria:(d==='co'?coLabel(M,o.k):d==='nv'?(M.prodName[o.k]||o.k):'Kênh '+o.k)+': '+(o.gap<0?'thiếu ':'vượt ')+money(Math.abs(o.gap))+' so với kế hoạch tháng'}));
+    tip:(ended?'Phí cả tháng ':'Dự báo hết tháng ')+mS(o.fc)+' · '+KHW()+' '+mS(o.P)+(o.r!=null?' · '+pct(o.r,0):''),
+    aria:(d==='co'?coLabel(M,o.k):d==='nv'?(M.prodName[o.k]||o.k):'Kênh '+o.k)+': '+(o.gap<0?'thiếu ':'vượt ')+money(Math.abs(o.gap))+' so với '+KHW()+' tháng'}));
   const co=pickEnds(rowsOf('co',R.co),5,3),nv=rowsOf('nv',R.nv).sort((a,b)=>a.v-b.v),ch=rowsOf('ch',R.ch).sort((a,b)=>a.v-b.v);
   const nBehind=R.co.filter(o=>o.gap<0).length;
   // Màn hẹp: biểu đồ cuộn ngang, đưa ngày đang xem vào giữa khung
@@ -84,16 +87,16 @@ function PaceBoard({M,flt,setFlt,D,setD,onOpen,inScope,scopeName}){
     <div class="card-b">
       <div class="pz-top">
         <div class="pz-chart" ref=${chRef}><${HeroChart} M=${M} sAll=${ser.a} sRen=${ser.r} D=${D} setD=${setD} pace=${pace} view=${view} allLab=${false} />
-          <p class="pz-lg">${view==='cum'?html`<span><i class="ln ac"></i>Lũy kế thực tế</span><span><i class="ln pl"></i>Kế hoạch lũy kế</span>${pace.ok&&!ended?html`<span><i class="ln fcl"></i>Dự báo</span>`:null}`
-            :html`<span><i class="sq ren"></i>Tái tục</span><span><i class="sq new"></i>Cấp mới</span><span><i class="ln tr"></i>Bình quân ngày</span><span><i class="ln pl"></i>Mục tiêu ngày</span>`}</p></div>
+          <p class="pz-lg">${view==='cum'?html`<span><i class="ln ac"></i>Lũy kế thực tế</span><span><i class="ln pl"></i>${REAL?'Mốc tạm lũy kế':'Kế hoạch lũy kế'}</span>${pace.ok&&!ended?html`<span><i class="ln fcl"></i>Dự báo</span>`:null}`
+            :html`<span><i class="sq ren"></i>Tái tục</span><span><i class="sq new"></i>Cấp mới</span><span><i class="ln tr"></i>Bình quân ngày</span><span><i class="ln pl"></i>${REAL?'Mốc tạm/ngày':'Mục tiêu ngày'}</span>`}</p></div>
         <div class=${'pz-st '+(st||'na')} role="status">
-          ${!hasP?html`<p class="pz-badge">Chưa có kế hoạch</p>`
+          ${!hasP?html`<p class="pz-badge">Chưa có ${KHW()}</p>`
           :st?html`<p class="pz-badge">${PACE_T[st]}</p>
             <p class="pz-big num">${pct(ratio)}</p>
-            <p class="pz-l">${ended?'phí cả tháng / kế hoạch':'dự báo hết tháng / kế hoạch'}</p>
+            <p class="pz-l">${ended?'phí cả tháng / '+KHW():'dự báo hết tháng / '+KHW()}</p>
             <dl class="pz-kv">
               <div><dt>${ended?'Phí cả tháng':'Dự báo hết tháng'}</dt><dd>${mS(ended?pace.mtd:pace.fc)}</dd></div>
-              <div><dt>Kế hoạch tháng</dt><dd>${mS(P)}</dd></div>
+              <div><dt>${REAL?'Mốc tạm tháng':'Kế hoạch tháng'}</dt><dd>${mS(P)}</dd></div>
               <div><dt>${gap<0?'Thiếu':'Vượt'}</dt><dd class=${'num '+(gap<0?'bad':'ok')}>${mS(Math.abs(gap))}</dd></div>
               ${gap<0&&R.rem>0?html`<div><dt>Cần thêm mỗi ngày</dt><dd class="num bad">${mRate(-gap/R.rem)}</dd></div>`:null}</dl>`
           :html`<p class="pz-badge">Chưa đủ ${S.minWD} ngày làm việc</p><p class="pz-l">Lũy kế ${dD}: ${mS(pace.mtd)}</p>`}
@@ -104,7 +107,7 @@ function PaceBoard({M,flt,setFlt,D,setD,onOpen,inScope,scopeName}){
         <div class="pz-col"><h3>Nghiệp vụ</h3><${DivBars} rows=${nv} fmt=${gM} /></div>
         <div class="pz-col"><h3>Kênh bán</h3><${DivBars} rows=${ch} fmt=${gM} /></div>
       </div>`:null}
-      <div class="pz-f"><span class="pz-note">${ended?'Thiếu, vượt so với kế hoạch tháng':'Thiếu, vượt dự báo so với kế hoạch tháng'}</span><${DeepBtn} on=${deep} set=${setDeep} id="pz-deep" /></div>
+      <div class="pz-f"><span class="pz-note">${(ended?'Thiếu, vượt so với ':'Thiếu, vượt dự báo so với ')+KHW()+' tháng'}${REAL?' · mốc tạm = bình quân 3 tháng trước, chờ kế hoạch BIC':''}</span><${DeepBtn} on=${deep} set=${setDeep} id="pz-deep" /></div>
     </div></section>
     <div id="pz-deep" class="deepw">${deep?html`<${TrendHero} M=${M} flt=${flt} setFlt=${setFlt} D=${D} setD=${setD} onOpen=${onOpen} inScope=${inScope} scopeName=${scopeName} />`:null}</div></div>`;
 }
@@ -112,8 +115,9 @@ function PaceBoard({M,flt,setFlt,D,setD,onOpen,inScope,scopeName}){
 /* ---------- Chiều 2 · Tăng trưởng ---------- */
 function GrowthBoard({M,flt,setFlt,onOpen,inScope,scopeName,pred:wkPred}){
   const S=M.syn;const [basis,setBasis]=useState('ly');const [deep,setDeep]=useState(false);const [dim,setDim]=useState('co');
+  const MS=useMemo(()=>growthMonths(M),[M]);const [gmi,setGmi]=useState(MS[0]);
   const pred=useMemo(()=>c=>matchPC(c,flt)&&inScope(M.coById.get(c.co)),[M,flt.product,flt.channel,flt.cluster,flt.company]);
-  const G=useMemo(()=>growthRows(M,pred),[M,pred]);const T=G.T;
+  const G=useMemo(()=>growthRows(M,pred,gmi),[M,pred,gmi]);const T=G.T;
   const base=basis==='ly'?'ly':'pm',bLab=basis==='ly'?G.mLy:G.mPm;
   const nameOf=(d,k)=>d==='co'?coLabel(M,k):d==='nv'?(M.prodName[k]||k):k;
   const rowsOf=(d,list)=>list.filter(o=>o[base]>0).map(o=>{const pc=(o.cur-o[base])/o[base]*100;return {k:o.k,v:pc,label:nameOf(d,o.k),
@@ -128,8 +132,9 @@ function GrowthBoard({M,flt,setFlt,onOpen,inScope,scopeName,pred:wkPred}){
       <span class="gw-bars" aria-hidden="true"><span><em>${G.mNow}</em><i class="a" style=${{width:T.cur/mx*100+'%'}}></i><small>${mS(T.cur)}</small></span><span><em>${k==='ly'?G.mLy:G.mPm}</em><i style=${{width:b/mx*100+'%'}}></i><small>${mS(b)}</small></span></span></button>`;};
   const nDown=rowsOf('co',G.co).filter(r=>r.v<0).length;
   return html`<div class="board"><section class="card gw" aria-labelledby="h-gw">
-    <header class="card-h"><span class="ci" aria-hidden="true">${DI.bars}</span><h2 id="h-gw">Tăng trưởng ${perLabel(S.period).toLowerCase()}</h2>
+    <header class="card-h"><span class="ci" aria-hidden="true">${DI.bars}</span><h2 id="h-gw">Tăng trưởng ${perLabel(G.per).toLowerCase()}</h2>
       <div class="card-r"><${SynTag} on=${true} />
+        <label class="sr" for="gw-m">Tháng</label><select id="gw-m" class="gw-sel" value=${gmi} onChange=${e=>setGmi(Number(e.target.value))}>${MS.map(i=>html`<option key=${i} value=${i}>${perLabel(M.ops.months[i])}</option>`)}</select>
         <span class="seg live" role="tablist" aria-label="Kỳ so sánh">${[['ly','So cùng kỳ'],['pm','So tháng trước']].map(([k,l])=>html`<button type="button" key=${k} role="tab" aria-selected=${basis===k?'true':'false'} onClick=${()=>setBasis(k)}>${l}</button>`)}</span></div></header>
     <div class="card-b">
       <div class="gw-tiles">${tile('ly','So cùng kỳ tháng '+G.mLy,T.ly)}${tile('pm','So tháng trước '+G.mPm,T.pm)}</div>
@@ -158,12 +163,12 @@ function GrowthDeep({M,G,dim,setDim,basis,onOpen}){
         <div><span>Tháng ${G.mNow}</span><b>${mS(T.cur)}</b></div>
         <div><span>Cùng kỳ ${G.mLy}</span><b>${mS(T.ly)}</b><em class=${'num '+(T.cur<T.ly?'bad':'ok')}>${T.ly>0?gPct((T.cur-T.ly)/T.ly*100):'—'}</em></div>
         <div><span>Tháng trước ${G.mPm}</span><b>${mS(T.pm)}</b><em class=${'num '+(T.cur<T.pm?'bad':'ok')}>${T.pm>0?gPct((T.cur-T.pm)/T.pm*100):'—'}</em></div>
-        <div><span>Lũy kế 1–${S.Mo}/${S.Y} so cùng kỳ</span><b>${mS(T.ytd)}</b><em class=${'num '+(ytd!=null&&ytd<0?'bad':'ok')}>${gPct(ytd)}</em></div>
+        <div><span>Lũy kế 1–${G.Mo}/${G.Y} so cùng kỳ</span><b>${mS(T.ytd)}</b><em class=${'num '+(ytd!=null&&ytd<0?'bad':'ok')}>${gPct(ytd)}</em></div>
       </div>
       <div class="tw2"><table class="t2 wide gwt"><thead><tr><th>${dim==='co'?'Công ty':dim==='nv'?'Nghiệp vụ':'Kênh bán'}</th><th class="n">Tháng ${G.mNow}</th><th class="n">Cùng kỳ ${G.mLy}</th>${th('dly','So cùng kỳ')}<th class="n">Tháng trước ${G.mPm}</th>${th('dpm','So tháng trước')}</tr></thead>
         <tbody>${rows.map(r=>html`<tr key=${r.o.k}><td>${dim==='co'?html`<button type="button" class="linkish" onClick=${()=>onOpen(r.o.k)}>${name(dim,r.o.k)}</button>`:name(dim,r.o.k)}</td>
           <td class="n">${mS(r.o.cur)}</td><td class="n">${mS(r.o.ly)}</td><td class=${'n num '+(r.dly==null?'':r.dly<0?'bad':'ok')}>${gPct(r.dly)}<small>${r.o.ly>0?signM(r.ely):''}</small></td>
           <td class="n">${mS(r.o.pm)}</td><td class=${'n num '+(r.dpm==null?'':r.dpm<0?'bad':'ok')}>${gPct(r.dpm)}<small>${r.o.pm>0?signM(r.epm):''}</small></td></tr>`)}</tbody></table></div>
-      <p class="cap">Phí tháng ${G.mNow} lấy từ tệp BIC. Phí cùng kỳ ${S.Y-1} và các tháng trước là dữ liệu mô phỏng, chưa dùng để kết luận tăng trưởng của đơn vị.${dim==='ch'&&HIDE_CH.size?' Kênh ẩn không hiện trong bảng nhưng vẫn nằm trong tổng.':''}</p>
+      <p class="cap">${REAL?'Số từ tệp DTPS của BIC theo quy tắc tạm ở mục Cách tính.':'Phí tháng '+G.mNow+' lấy từ tệp BIC. Phí cùng kỳ '+(G.Y-1)+' và các tháng trước là dữ liệu mô phỏng, chưa dùng để kết luận tăng trưởng của đơn vị.'}${dim==='ch'&&HIDE_CH.size?' Kênh ẩn không hiện trong bảng nhưng vẫn nằm trong tổng.':''}</p>
     </div></section>`;
 }

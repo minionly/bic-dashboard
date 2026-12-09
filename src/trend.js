@@ -102,7 +102,7 @@ const ST_T={down:'Đang giảm',flat:'Đi ngang',up:'Đang tăng'};const ST_G={d
 const sPct=p=>p==null?'—':p<-100?'xuống âm':(p>0?'+':p<0?MINUS:'')+nf(0,0).format(Math.min(999,Math.abs(p)))+'%';
 const mRate=v=>Math.abs(v)<1e6?'gần 0':moneyShort(v);
 function TrChip({p,st,label}){return html`<span class=${'trc '+st} aria-label=${label+': '+ST_T[st]+(p!=null?' '+sPct(p):'')}><i aria-hidden="true">${ST_G[st]}</i>${sPct(p)}<small>${label}</small></span>`;}
-function SynTag({on}){return html`<button type="button" class=${'syn'+(on?' on':'')} onClick=${()=>openData('history')} title="Số trong khối này là dữ liệu mô phỏng để demo, không phải kết quả kinh doanh của đơn vị. Bấm để xem dữ liệu thật cần nạp.">Mô phỏng</button>`;}
+function SynTag({on}){if(REAL)return null;return html`<button type="button" class=${'syn'+(on?' on':'')} onClick=${()=>openData('history')} title="Số trong khối này là dữ liệu mô phỏng để demo, không phải kết quả kinh doanh của đơn vị. Bấm để xem dữ liệu thật cần nạp.">Mô phỏng</button>`;}
 function Spark({s,D,st}){
   const pts=[];for(let e=7;e<=D;e++){let t=0;for(let d=e-6;d<=e;d++)t+=s[d];pts.push(t/7);}
   if(pts.length<2)return html`<span class="spark"></span>`;const mn=Math.min(...pts),mx=Math.max(...pts),W=64,H=22;

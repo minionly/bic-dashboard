@@ -343,7 +343,7 @@ function money(n,{unit=true}={}){
 function moneyShort(n){return money(n,{unit:false});}
 function signed(n,f=money){if(n===0)return '0 đồng';return (n>0?'+':MINUS)+f(Math.abs(n));}
 function pct(x,d=1){return sgnStr(nf(d,d).format(x),x)+'%';}
-const clusterLabel=id=>'Cụm '+id;
+const clusterLabel=id=>id==='HS'?'Hội sở và chưa phân bổ':'Cụm '+id;
 const dateVN=s=>{const [y,m,d]=s.split('-');return d+'/'+m;};
 
 /* ---------- Biểu tượng (SVG nét 2px) ---------- */
@@ -383,8 +383,11 @@ const I={
 
 /* ---------- Đọc và kiểm dữ liệu ---------- */
 const REQ_COLS=['week_id','company_id','product_id','subgroup','channel','amount_minor','source_row_count'];
+let REAL=false;   // true khi dữ liệu là số thật của BIC (bic-real-v1): tắt nhãn mô phỏng, dùng mốc tạm thay kế hoạch
 function buildModel(raw){
   if(!raw||typeof raw!=='object') throw new Error('Tệp không phải JSON hợp lệ.');
+  if(raw.schema_version==='bic-real-v1') raw=BICIngest.expand(raw);
+  REAL=!!raw.real;if(REAL)HIDE_CH.clear();
   if(raw.schema_version!=='bic-demo-v1') throw new Error('Tệp có phiên bản cấu trúc "'+(raw.schema_version||'không rõ')+'". Cần tệp bic-demo-v1 (BIC_Du_lieu_Demo_2026-10.json).');
   const cols=raw.facts_columns||[];
   const miss=REQ_COLS.filter(c=>!cols.includes(c));
@@ -405,12 +408,16 @@ function buildModel(raw){
   // Kế hoạch tháng theo công ty (bảng PHH). Thiếu kế hoạch thì công ty đó không có % đạt.
   const plan=raw.plan_reference_2026||{};const mo=String(raw.period||'').split('-')[1];
   const target=new Map((plan.source_phh_by_company||[]).filter(r=>Number(r.october_target_vnd)>0&&mo==='10').map(r=>[String(r.company_id),Number(r.october_target_vnd)]));
+  if(REAL&&raw.operational&&raw.operational.company_plan){const op=raw.operational,I={};op.company_plan.columns.forEach((c,i)=>I[c]=i);for(const r of op.company_plan.rows)if(r[I.month]===raw.period&&r[I.target_vnd]>0)target.set(String(r[I.company_id]),r[I.target_vnd]);}
   const tSum=[...target.values()].reduce((a,b)=>a+b,0);const oct=(plan.source_monthly_schedule||[]).find(r=>r.month===raw.period);
-  PLAN_NOTE=target.size?('Kế hoạch tháng '+Number(mo)+' = 10% kế hoạch năm của từng công ty (bảng PHH), cộng '+nf(2,2).format(tSum/1e9)+' tỷ.'+(oct?' Bảng phân khai tháng ghi '+nf(2,2).format(oct.target_vnd/1e9)+' tỷ, lệch '+nf(2,2).format(Math.abs(tSum-oct.target_vnd)/1e9)+' tỷ; chờ anh Vũ xác nhận nguồn kế hoạch.':'')):'Tệp chưa có kế hoạch theo công ty.';
+  PLAN_NOTE=REAL?'Chưa có kế hoạch BIC. Mốc tạm = bình quân 3 tháng liền trước của từng công ty, cộng '+nf(2,2).format(tSum/1e9)+' tỷ.':target.size?('Kế hoạch tháng '+Number(mo)+' = 10% kế hoạch năm của từng công ty (bảng PHH), cộng '+nf(2,2).format(tSum/1e9)+' tỷ.'+(oct?' Bảng phân khai tháng ghi '+nf(2,2).format(oct.target_vnd/1e9)+' tỷ, lệch '+nf(2,2).format(Math.abs(tSum-oct.target_vnd)/1e9)+' tỷ; chờ anh Vũ xác nhận nguồn kế hoạch.':'')):'Tệp chưa có kế hoạch theo công ty.';
   const present=new Set(facts.map(f=>f.co));
   const M={raw,scale,facts,companies,coById,clusterIds,products,prodName,channelsByProduct,allChannels,subgroups,weeks:raw.weeks,period:raw.period,target,tSum,present};
   // Có `operational` thì dùng dữ liệu vận hành đã nạp; các hàm tự sinh số (buildSyn) chỉ còn chạy với tệp đời cũ không có phần này.
   try{M.ops=buildOps(M);M.syn=M.ops?M.ops.view(M.period,false):buildSyn(M);M.pc=M.syn;SPLIT_PLAN=!!(M.syn&&M.syn.cells&&M.syn.cells.length);}catch(e){try{console.error(e);}catch(_){}M.ops=null;M.syn=null;M.pc=null;SPLIT_PLAN=false;}
+  // Số thật, tháng đang chạy: so lũy kế với phần mốc tạm tương ứng số ngày làm việc đã qua (cùng phép tính với thẻ Tốc độ).
+  PLAN_FRAC=1;AS_OF='';
+  if(REAL&&M.syn){const S=M.syn,D=S.asOfDefault;AS_OF=D<S.nDays?D+'/'+S.Mo:'';if(AS_OF&&S.wdN>0){PLAN_FRAC=S.wdTo(D)/S.wdN;for(const [k,v] of target)target.set(k,v*PLAN_FRAC);M.tSum=tSum*PLAN_FRAC;}}
   return M;
 }
 const PCOLOR={XCG:'var(--p-xcg)',CN:'var(--p-cn)',TN_HH:'var(--p-tn)'};
@@ -426,12 +433,12 @@ function companyTotals(M,flt){
 /* Tỷ lệ so với kế hoạch: phí (theo bộ lọc) ÷ kế hoạch tháng tổng của công ty × 100.
    Không lọc nhóm/kênh: đây là % đạt kế hoạch. Có lọc: là phần đóng góp của nhóm/kênh vào % đạt kế hoạch.
    Mốc của một tập công ty = tổng phí ÷ tổng kế hoạch (công ty lớn không bị tính ngang công ty nhỏ). */
-let SPLIT_PLAN=false;   // true khi đã có kế hoạch chia theo kênh và nghiệp vụ (hiện là giả lập): bộ lọc so trên kế hoạch riêng
+let SPLIT_PLAN=false,PLAN_FRAC=1,AS_OF='';   // true khi đã có kế hoạch chia theo kênh và nghiệp vụ (hiện là giả lập): bộ lọc so trên kế hoạch riêng
 function isSliced(flt){return !!(flt&&(flt.product||flt.channel));}
 function isFiltered(flt){return isSliced(flt)&&!SPLIT_PLAN;}
 function planMap(M,flt){const S=M.pc;if(!SPLIT_PLAN||!S||!isSliced(flt))return M.target;const key=(flt.product||'')+'|'+(flt.channel||'');S._pm=S._pm||new Map();let m=S._pm.get(key);
-  if(!m){m=new Map();for(const c of S.cells){if(!matchPC(c,flt))continue;m.set(c.co,(m.get(c.co)||0)+c.plan);}S._pm.set(key,m);}return m;}
-const planWord=flt=>isSliced(flt)?'kế hoạch phân bổ mô phỏng':'kế hoạch tham chiếu';
+  if(!m){m=new Map();for(const c of S.cells){if(!matchPC(c,flt))continue;m.set(c.co,(m.get(c.co)||0)+c.plan*PLAN_FRAC);}S._pm.set(key,m);}return m;}
+const planWord=flt=>REAL?(AS_OF?'mốc tạm đến '+AS_OF:'mốc tạm'):isSliced(flt)?'kế hoạch phân bổ mô phỏng':'kế hoạch tham chiếu';
 const moNum=M=>Number(String(M.period||'').split('-')[1]);
 function rateOf(M,ct,id){if(!ct.has(id))return null;const t=(ct.plan||M.target).get(id);return t>0?ct.get(id).v/t*100:null;}
 // Mẫu số gồm mọi công ty có kế hoạch và có dữ liệu trong kỳ; công ty không có dòng ở phần đang lọc góp 0 vào tử số.
@@ -554,7 +561,7 @@ function App({M:M0,onReplaceData}){
     </aside>
     <div class="stage">
     <header class="topbar">
-      <div class="tb-title"><p class="tt">Dashboard theo dõi kinh doanh bán lẻ</p><p class="ts">${periodLabel(M.period)} · ${M.companies.length} công ty thành viên · ${M.clusterIds.length} cụm · bản demo nội bộ</p></div>
+      <div class="tb-title"><p class="tt">Dashboard theo dõi kinh doanh bán lẻ</p><p class="ts">${periodLabel(M.period)}${REAL&&AS_OF?' · số đến '+AS_OF:''} · ${M.companies.length} đơn vị · ${M.clusterIds.length} cụm · ${REAL?'số BIC, quy tắc tạm chờ xác nhận':'bản demo nội bộ'}</p></div>
       ${isCo?html`<div class="tb-co"><span class="fic" aria-hidden="true">${DI.building}</span><div><p class="l">Đang xem CTTV</p><p class="v">${M.coById.get(view.id).name} · ${clusterLabel(M.coById.get(view.id).cl)}</p></div></div>`:html`<${Filters} M=${M} flt=${flt} setFlt=${setFlt} />`}
       <button type="button" class="btn ai" ref=${asstBtn} onClick=${()=>setAsstOpen(o=>!o)} aria-expanded=${asstOpen?'true':'false'}><span class="ni" aria-hidden="true">${DI.spark}</span><span>Trợ lý</span></button>
     </header>
@@ -563,7 +570,7 @@ function App({M:M0,onReplaceData}){
     ${isCo
       ?html`<${CompanyView} M=${M} id=${view.id} dflt=${dflt} setDflt=${setDflt} onBack=${goBack} backLabel=${backLabel} onNav=${navigate} onOpen=${id=>navigate('#cong-ty-'+id)} onAnalyze=${analyze} />`
       :html`<${Overview} tab=${tab} M=${M} flt=${flt} setFlt=${setFlt} sort=${sort} setSort=${setSort} onOpen=${openCompany} onBack=${flt.cluster?goBack:null} backLabel=${backLabel} onAsk=${ask} onAsstTab=${asstTab} goTab=${goTab} ctxCo=${ctxCo} setMode=${setMode} />`}
-    <p class="foot">Bản demo nội bộ, dựng trên dữ liệu tổng hợp BIC cung cấp cho ${periodLabel(M.period)}. Phí theo quy ước demo, chưa phải doanh thu chính thức. Không phải hệ thống chính thức của BIC.</p>
+    <p class="foot">${REAL?'Dựng trên tệp DTPS và 005 của BIC. Quy tắc tính đang chờ BIC xác nhận; mốc so sánh là mốc tạm, chưa phải kế hoạch. Không phải hệ thống chính thức của BIC.':'Bản demo nội bộ, dựng trên dữ liệu tổng hợp BIC cung cấp cho '+periodLabel(M.period)+'. Phí theo quy ước demo, chưa phải doanh thu chính thức. Không phải hệ thống chính thức của BIC.'}</p>
     </div>
     <${Assistant} E=${E} ctx=${ctx} open=${asstOpen} onClose=${()=>{setAsstOpen(false);requestAnimationFrame(()=>asstBtn.current&&asstBtn.current.focus());}} wide=${asstWide} setWide=${setAsstWide} req=${asstReq} />
     <${DataDrawer} M=${M} open=${dataOpen} focus=${dataFocus} onClose=${()=>setDataOpen(false)} />
@@ -603,12 +610,12 @@ function Filters({M,flt,setFlt,compact}){
       ${compact?null:html`
       <div class="field"><span class="fic" aria-hidden="true">${DI.hex}</span><label for="f-cluster">Phạm vi</label>
         <select id="f-cluster" class=${flt.cluster?'active':''} value=${flt.cluster} onChange=${e=>set('cluster',e.target.value)}>
-          <option value="">Toàn hệ thống · 10 cụm</option>
+          <option value="">Toàn hệ thống · ${M.clusterIds.length} cụm</option>
           ${M.clusterIds.map(id=>html`<option key=${id} value=${id}>${clusterLabel(id)} · ${M.companies.filter(c=>c.cl===id).length} công ty</option>`)}
         </select></div>
       <div class="field"><span class="fic" aria-hidden="true">${DI.building}</span><label for="f-company">CTTV</label>
         <select id="f-company" class=${flt.company?'active':''} value=${flt.company} onChange=${e=>{const v=e.target.value;const n={...flt,company:v};if(v)n.cluster=M.coById.get(v).cl;setFlt(n);}}>
-          <option value="">${flt.cluster?'Tất cả công ty trong '+clusterLabel(flt.cluster):'Tất cả 38 công ty'}</option>
+          <option value="">${flt.cluster?'Tất cả công ty trong '+clusterLabel(flt.cluster):'Tất cả '+M.companies.length+' đơn vị'}</option>
           ${cos.map(c=>html`<option key=${c.id} value=${c.id}>${c.name}</option>`)}
         </select></div>`}
       ${compact?html`
@@ -745,7 +752,7 @@ function Overview({tab,M,flt,setFlt,sort,setSort,onOpen,onBack,backLabel,onAsk,o
         ${flt.cluster?html`<nav aria-label="Vị trí"><ol class="crumbs">
           <li><button type="button" class="link" onClick=${()=>setFlt({...flt,cluster:'',company:''})}>Toàn hệ thống</button></li>
           <li>${I.chev}<span aria-current="page">${clusterLabel(flt.cluster)}</span></li></ol></nav>`:null}
-        <h1 key=${scopeName+sliceTxt}>${!withData.length?'Chưa có dòng dữ liệu phù hợp với bộ lọc':scopeR.p==null?scopeName+' · '+periodLabel(M.period):html`${flt.cluster||flt.company||sliceTxt?scopeName+sliceTxt+': phí':'Phí'} tháng ${mo} đạt <span class=${'num '+(lvlOf(scopeR.p)||'')}>${pct(scopeR.p)}</span> ${pw}`}</h1>
+        <h1 key=${scopeName+sliceTxt}>${!withData.length?'Chưa có dòng dữ liệu phù hợp với bộ lọc':scopeR.p==null?scopeName+' · '+periodLabel(M.period):html`${flt.cluster||flt.company||sliceTxt?scopeName+sliceTxt+': phí':'Phí'} tháng ${mo}${AS_OF?' đến '+AS_OF:''} đạt <span class=${'num '+(lvlOf(scopeR.p)||'')}>${pct(scopeR.p)}</span> ${pw}`}</h1>
       </div>
       <${ActiveChips} M=${M} flt=${flt} setFlt=${setFlt} />
       ${onBack&&backLabel?html`<button type="button" class="btn back" onClick=${onBack}>${I.back}<span>${backLabel}</span></button>`:null}
@@ -754,13 +761,13 @@ function Overview({tab,M,flt,setFlt,sort,setSort,onOpen,onBack,backLabel,onAsk,o
     <div class="pane" key=${tab}>
     ${tab==='tq'?html`
     <section class="kpirow k3" aria-label="Chỉ số chính">
-      <${Kpi} icon=${DI.coins} label=${"Phí tạm tính "+periodLabel(M.period).toLowerCase()}>
+      <${Kpi} icon=${DI.coins} label=${(REAL?'Phí ':'Phí tạm tính ')+periodLabel(M.period).toLowerCase()+(AS_OF?' đến '+AS_OF:'')}>
         ${withData.length?html`<p class="kval">${tyNum(totalT??total)}<small>tỷ đồng</small></p><p class="ks"><${SrcTag} /></p>`:html`<p class="kval">—</p>`}<//>
       <${Kpi} icon=${DI.target} label=${'% '+pw}>
         ${scopeR.p!=null?html`<p class=${'kval '+(lvlOf(scopeR.p)||'')}>${pct(rateT??scopeR.p)}</p>
           <div class="kbar" aria-hidden="true"><i class=${lvlOf(scopeR.p)||''} style=${{width:Math.min(100,scopeR.p/Math.max(PLAN_FULL,scopeR.p)*100)+'%'}}></i><b style=${{left:PLAN_FULL/Math.max(PLAN_FULL,scopeR.p)*100+'%'}}></b></div>
-          <p class="ks">${isSliced(flt)?html`<${IllTag} /> `:'KH '}${moneyShort(scopeR.b)}${up>=0?' · vượt '+moneyShort(up):' · thiếu '+moneyShort(-up)}</p>`:html`<p class="kval">—</p><p class="ks">Chưa có kế hoạch trong tệp</p>`}<//>
-      <${Kpi} icon=${DI.building} label="CTTV đạt kế hoạch">
+          <p class="ks">${isSliced(flt)&&!REAL?html`<${IllTag} /> `:REAL?'Mốc ':'KH '}${moneyShort(scopeR.b)}${up>=0?' · vượt '+moneyShort(up):' · thiếu '+moneyShort(-up)}</p>`:html`<p class="kval">—</p><p class="ks">Chưa có kế hoạch trong tệp</p>`}<//>
+      <${Kpi} icon=${DI.building} label=${REAL?'CTTV đạt mốc tạm':'CTTV đạt kế hoạch'}>
         ${nRated?html`<p class="kval">${nFull}<small>/ ${nRated} CTTV</small></p>
           <div class="split" role="img" aria-label=${lvlN.ok+' CTTV trên '+LVL_HI+'%, '+lvlN.warn+' CTTV từ '+LVL_LO+' đến '+LVL_HI+'%, '+lvlN.bad+' CTTV dưới '+LVL_LO+'%'}>${['ok','warn','bad'].map(l=>lvlN[l]?html`<span key=${l} class=${'sg '+l} style=${{flexGrow:lvlN[l]}}><b>${lvlN[l]}</b></span>`:null)}</div>
           <p class="ks"><span class="lg ok">trên ${LVL_HI}%</span><span class="lg warn">${LVL_LO}–${LVL_HI}%</span><span class="lg bad">dưới ${LVL_LO}%</span>${isSliced(flt)?html` <${IllTag} />`:null}</p>`
@@ -806,14 +813,21 @@ function Overview({tab,M,flt,setFlt,sort,setSort,onOpen,onBack,backLabel,onAsk,o
     </div>`:null}
 
     </div>
-    <details class="basis"><summary>${I.info}<span>Demo nội bộ · phí tạm tính · kế hoạch tham chiếu chờ BIC xác nhận</span><span class="more-l">Cách tính</span></summary>
+    ${REAL?html`<details class="basis"><summary>${I.info}<span>Số BIC đến ${M.raw.operational.effective_demo_as_of.split('-').reverse().join('/')} · quy tắc tạm, chờ BIC xác nhận</span><span class="more-l">Cách tính</span></summary>
+      <ul>${BICIngest.RULES.map(t=>html`<li key=${t}>${t}</li>`)}
+        <li>${PLAN_NOTE}${AS_OF?' Trong tháng đang chạy, % so mốc = phí lũy kế ÷ (mốc tháng × ngày làm việc đã qua ÷ ngày làm việc cả tháng).':''}</li>
+        <li>Tốc độ = dự báo hết tháng ÷ mốc tháng. Dự báo = phí lũy kế ÷ số ngày làm việc đã qua × số ngày làm việc cả tháng, tính từ ngày làm việc thứ 5. Dưới 100%: kém tốc độ. Từ 100% đến dưới ${PACE_HI}%: đủ tốc độ. Từ ${PACE_HI}%: vượt tốc độ.</li>
+        <li>Con người ghi sổ theo kỳ: số trong tháng đang chạy là phần BIC đã ghi đến ngày dữ liệu, có thể còn bổ sung khi chốt kỳ. Các tháng trước của Con người dồn vào ngày cuối tháng.</li>
+        <li>Thẻ Tăng trưởng so tháng đã chốt gần nhất với cùng tháng năm trước và với tháng liền trước.</li>
+        <li>Mức màu: xanh khi lớn hơn ${LVL_HI}%; vàng từ ${LVL_LO}% đến ${LVL_HI}%; đỏ khi nhỏ hơn ${LVL_LO}%.</li></ul></details>`
+    :html`<details class="basis"><summary>${I.info}<span>Demo nội bộ · phí tạm tính · kế hoạch tham chiếu chờ BIC xác nhận</span><span class="more-l">Cách tính</span></summary>
       <ul><li>${PLAN_NOTE}</li>
         <li>% so với kế hoạch tham chiếu = phí tạm tính tháng ÷ kế hoạch tháng của chính CTTV. Cụm và hệ thống = tổng phí ÷ tổng kế hoạch.</li>
         <li>Tốc độ = dự báo hết tháng ÷ kế hoạch tháng. Dự báo = phí lũy kế ÷ số ngày làm việc đã qua × số ngày làm việc cả tháng, tính từ ngày làm việc thứ 5. Dưới 100%: kém tốc độ. Từ 100% đến dưới ${PACE_HI}%: đủ tốc độ. Từ ${PACE_HI}%: vượt tốc độ. Ngưỡng ${PACE_HI}% là đề xuất, chờ BIC chốt.</li>
         <li>Thanh của từng công ty, nghiệp vụ, kênh trong thẻ Tốc độ = dự báo hết tháng − kế hoạch tháng của chính dòng đó. Thẻ Tăng trưởng so phí cả tháng với cùng tháng năm trước và với tháng liền trước.</li>
         <li>Đạt kế hoạch là từ 100% trở lên. Mức màu theo bản mô tả dashboard của BIC: xanh khi lớn hơn ${LVL_HI}%; vàng từ ${LVL_LO}% đến ${LVL_HI}%, gồm cả hai biên; đỏ khi nhỏ hơn ${LVL_LO}%. Ô xanh chưa chắc đã đạt kế hoạch.</li>
         <li>Khi lọc nghiệp vụ hoặc kênh, tỷ lệ so trên kế hoạch phân bổ mô phỏng của lát cắt: kế hoạch tham chiếu của từng CTTV chia xuống từng mảng theo tỷ trọng phí của mảng đó, có nhiễu ngẫu nhiên. Đây không phải kế hoạch BIC giao.</li>
-        ${HIDE_CH.size?html`<li>Kênh ${[...HIDE_CH].join(', ')} được ẩn khỏi các bảng theo kênh theo yêu cầu, nhưng số phí của kênh vẫn nằm trong mọi tổng. Chưa gộp vào kênh khác.</li>`:null}</ul></details>
+        ${HIDE_CH.size?html`<li>Kênh ${[...HIDE_CH].join(', ')} được ẩn khỏi các bảng theo kênh theo yêu cầu, nhưng số phí của kênh vẫn nằm trong mọi tổng. Chưa gộp vào kênh khác.</li>`:null}</ul></details>`}
   </main>`;
 }
 
