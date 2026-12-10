@@ -343,7 +343,7 @@ function money(n,{unit=true}={}){
 function moneyShort(n){return money(n,{unit:false});}
 function signed(n,f=money){if(n===0)return '0 đồng';return (n>0?'+':MINUS)+f(Math.abs(n));}
 function pct(x,d=1){return sgnStr(nf(d,d).format(x),x)+'%';}
-const clusterLabel=id=>id==='HS'?'Hội sở và chưa phân bổ':'Cụm '+id;
+const clusterLabel=id=>!id?'Không thuộc cụm':'Cụm '+id;
 const dateVN=s=>{const [y,m,d]=s.split('-');return d+'/'+m;};
 
 /* ---------- Biểu tượng (SVG nét 2px) ---------- */
@@ -383,11 +383,12 @@ const I={
 
 /* ---------- Đọc và kiểm dữ liệu ---------- */
 const REQ_COLS=['week_id','company_id','product_id','subgroup','channel','amount_minor','source_row_count'];
-let REAL=false;   // true khi dữ liệu là số thật của BIC (bic-real-v1): tắt nhãn mô phỏng, dùng mốc tạm thay kế hoạch
+let REAL=false,PLAN_REF=false;   // true khi dữ liệu là số thật của BIC (bic-real-v1): tắt nhãn mô phỏng, dùng mốc tạm thay kế hoạch
 function buildModel(raw){
   if(!raw||typeof raw!=='object') throw new Error('Tệp không phải JSON hợp lệ.');
   if(raw.schema_version==='bic-real-v1') raw=BICIngest.expand(raw);
   REAL=!!raw.real;if(REAL)HIDE_CH.clear();
+  PLAN_REF=REAL&&!!raw.operational&&raw.operational.metadata.plan_basis!=='BIC_PLAN';
   if(raw.schema_version!=='bic-demo-v1') throw new Error('Tệp có phiên bản cấu trúc "'+(raw.schema_version||'không rõ')+'". Cần tệp bic-demo-v1 (BIC_Du_lieu_Demo_2026-10.json).');
   const cols=raw.facts_columns||[];
   const miss=REQ_COLS.filter(c=>!cols.includes(c));
@@ -398,7 +399,7 @@ function buildModel(raw){
   const facts=raw.facts.map(r=>({w:Number(r[ix.week_id]),co:String(r[ix.company_id]),p:String(r[ix.product_id]),sg:r[ix.subgroup]?String(r[ix.subgroup]):'',ch:String(r[ix.channel]),m:Number(r[ix.amount_minor]),n:Number(r[ix.source_row_count])}));
   const companies=raw.companies.map(c=>({id:String(c.company_id),name:String(c.company_name),cl:String(c.cluster_id)}));
   const coById=new Map(companies.map(c=>[c.id,c]));
-  const clusterIds=[...new Set(companies.map(c=>c.cl))].sort((a,b)=>{const na=/^\d+$/.test(a),nb=/^\d+$/.test(b);if(na&&nb)return a-b;if(na)return 1;if(nb)return -1;return a.localeCompare(b);});
+  const clusterIds=[...new Set(companies.map(c=>c.cl))].filter(Boolean).sort((a,b)=>{const na=/^\d+$/.test(a),nb=/^\d+$/.test(b);if(na&&nb)return a-b;if(na)return 1;if(nb)return -1;return a.localeCompare(b);});
   const products=raw.products.map(p=>({id:String(p.product_id),name:String(p.product_name)}));
   const prodName=Object.fromEntries(products.map(p=>[p.id,p.name]));
   const channelsByProduct={};
@@ -410,7 +411,7 @@ function buildModel(raw){
   const target=new Map((plan.source_phh_by_company||[]).filter(r=>Number(r.october_target_vnd)>0&&mo==='10').map(r=>[String(r.company_id),Number(r.october_target_vnd)]));
   if(REAL&&raw.operational&&raw.operational.company_plan){const op=raw.operational,I={};op.company_plan.columns.forEach((c,i)=>I[c]=i);for(const r of op.company_plan.rows)if(r[I.month]===raw.period&&r[I.target_vnd]>0)target.set(String(r[I.company_id]),r[I.target_vnd]);}
   const tSum=[...target.values()].reduce((a,b)=>a+b,0);const oct=(plan.source_monthly_schedule||[]).find(r=>r.month===raw.period);
-  PLAN_NOTE=REAL?'Chưa có kế hoạch BIC. Mốc tạm = bình quân 3 tháng liền trước của từng công ty, cộng '+nf(2,2).format(tSum/1e9)+' tỷ.':target.size?('Kế hoạch tháng '+Number(mo)+' = 10% kế hoạch năm của từng công ty (bảng PHH), cộng '+nf(2,2).format(tSum/1e9)+' tỷ.'+(oct?' Bảng phân khai tháng ghi '+nf(2,2).format(oct.target_vnd/1e9)+' tỷ, lệch '+nf(2,2).format(Math.abs(tSum-oct.target_vnd)/1e9)+' tỷ; chờ anh Vũ xác nhận nguồn kế hoạch.':'')):'Tệp chưa có kế hoạch theo công ty.';
+  PLAN_NOTE=PLAN_REF?'Chưa có kế hoạch BIC cho tháng này. Mốc tạm = bình quân 3 tháng liền trước của từng công ty, cộng '+nf(2,2).format(tSum/1e9)+' tỷ.':REAL?'Kế hoạch BIC tháng '+Number(mo)+': '+nf(2,2).format(tSum/1e9)+' tỷ, giao theo CTTV.':target.size?('Kế hoạch tháng '+Number(mo)+' = 10% kế hoạch năm của từng công ty (bảng PHH), cộng '+nf(2,2).format(tSum/1e9)+' tỷ.'+(oct?' Bảng phân khai tháng ghi '+nf(2,2).format(oct.target_vnd/1e9)+' tỷ, lệch '+nf(2,2).format(Math.abs(tSum-oct.target_vnd)/1e9)+' tỷ; chờ anh Vũ xác nhận nguồn kế hoạch.':'')):'Tệp chưa có kế hoạch theo công ty.';
   const present=new Set(facts.map(f=>f.co));
   const M={raw,scale,facts,companies,coById,clusterIds,products,prodName,channelsByProduct,allChannels,subgroups,weeks:raw.weeks,period:raw.period,target,tSum,present};
   // Có `operational` thì dùng dữ liệu vận hành đã nạp; các hàm tự sinh số (buildSyn) chỉ còn chạy với tệp đời cũ không có phần này.
@@ -438,7 +439,7 @@ function isSliced(flt){return !!(flt&&(flt.product||flt.channel));}
 function isFiltered(flt){return isSliced(flt)&&!SPLIT_PLAN;}
 function planMap(M,flt){const S=M.pc;if(!SPLIT_PLAN||!S||!isSliced(flt))return M.target;const key=(flt.product||'')+'|'+(flt.channel||'');S._pm=S._pm||new Map();let m=S._pm.get(key);
   if(!m){m=new Map();for(const c of S.cells){if(!matchPC(c,flt))continue;m.set(c.co,(m.get(c.co)||0)+c.plan*PLAN_FRAC);}S._pm.set(key,m);}return m;}
-const planWord=flt=>REAL?(AS_OF?'mốc tạm đến '+AS_OF:'mốc tạm'):isSliced(flt)?'kế hoạch phân bổ mô phỏng':'kế hoạch tham chiếu';
+const planWord=flt=>REAL?((PLAN_REF?'mốc tạm':isSliced(flt)?'kế hoạch chia ước tính':'kế hoạch')+(AS_OF?' đến '+AS_OF:'')):isSliced(flt)?'kế hoạch phân bổ mô phỏng':'kế hoạch tham chiếu';
 const moNum=M=>Number(String(M.period||'').split('-')[1]);
 function rateOf(M,ct,id){if(!ct.has(id))return null;const t=(ct.plan||M.target).get(id);return t>0?ct.get(id).v/t*100:null;}
 // Mẫu số gồm mọi công ty có kế hoạch và có dữ liệu trong kỳ; công ty không có dòng ở phần đang lọc góp 0 vào tử số.
@@ -570,7 +571,7 @@ function App({M:M0,onReplaceData}){
     ${isCo
       ?html`<${CompanyView} M=${M} id=${view.id} dflt=${dflt} setDflt=${setDflt} onBack=${goBack} backLabel=${backLabel} onNav=${navigate} onOpen=${id=>navigate('#cong-ty-'+id)} onAnalyze=${analyze} />`
       :html`<${Overview} tab=${tab} M=${M} flt=${flt} setFlt=${setFlt} sort=${sort} setSort=${setSort} onOpen=${openCompany} onBack=${flt.cluster?goBack:null} backLabel=${backLabel} onAsk=${ask} onAsstTab=${asstTab} goTab=${goTab} ctxCo=${ctxCo} setMode=${setMode} />`}
-    <p class="foot">${REAL?'Dựng trên tệp DTPS và 005 của BIC. Quy tắc tính đang chờ BIC xác nhận; mốc so sánh là mốc tạm, chưa phải kế hoạch. Không phải hệ thống chính thức của BIC.':'Bản demo nội bộ, dựng trên dữ liệu tổng hợp BIC cung cấp cho '+periodLabel(M.period)+'. Phí theo quy ước demo, chưa phải doanh thu chính thức. Không phải hệ thống chính thức của BIC.'}</p>
+    <p class="foot">${REAL?'Dựng trên tệp DTPS, 005 và bảng phân khai kế hoạch của BIC. Một số quy tắc tính đang chờ BIC xác nhận (mục Cách tính). Không phải hệ thống chính thức của BIC.':'Bản demo nội bộ, dựng trên dữ liệu tổng hợp BIC cung cấp cho '+periodLabel(M.period)+'. Phí theo quy ước demo, chưa phải doanh thu chính thức. Không phải hệ thống chính thức của BIC.'}</p>
     </div>
     <${Assistant} E=${E} ctx=${ctx} open=${asstOpen} onClose=${()=>{setAsstOpen(false);requestAnimationFrame(()=>asstBtn.current&&asstBtn.current.focus());}} wide=${asstWide} setWide=${setAsstWide} req=${asstReq} />
     <${DataDrawer} M=${M} open=${dataOpen} focus=${dataFocus} onClose=${()=>setDataOpen(false)} />
@@ -762,12 +763,14 @@ function Overview({tab,M,flt,setFlt,sort,setSort,onOpen,onBack,backLabel,onAsk,o
     ${tab==='tq'?html`
     <section class="kpirow k3" aria-label="Chỉ số chính">
       <${Kpi} icon=${DI.coins} label=${(REAL?'Phí ':'Phí tạm tính ')+periodLabel(M.period).toLowerCase()+(AS_OF?' đến '+AS_OF:'')}>
-        ${withData.length?html`<p class="kval">${tyNum(totalT??total)}<small>tỷ đồng</small></p><p class="ks"><${SrcTag} /></p>`:html`<p class="kval">—</p>`}<//>
+        ${withData.length?html`<p class="kval">${tyNum(totalT??total)}<small>tỷ đồng</small></p>${REAL&&M.syn?(()=>{let t=0,f=0;for(const c of M.syn.cells){if(!matchPC(c,flt)||!inScope(M.coById.get(c.co)))continue;t+=c.act;f+=c.a5||0;}
+          return f?html`<div class="k5" role="img" aria-label=${'DTPS '+moneyShort(t-f)+', 005 '+moneyShort(f)}><i class="d1" style=${{width:Math.max(0,(t-f)/t*100)+'%'}}></i><i class="d5" style=${{width:Math.max(0,f/t*100)+'%'}}></i></div>
+            <p class="ks"><span class="lg d1">DTPS ${moneyShort(t-f)}</span> · <span class="lg d5">005 ${moneyShort(f)}</span></p>`:null;})():html`<p class="ks"><${SrcTag} /></p>`}`:html`<p class="kval">—</p>`}<//>
       <${Kpi} icon=${DI.target} label=${'% '+pw}>
         ${scopeR.p!=null?html`<p class=${'kval '+(lvlOf(scopeR.p)||'')}>${pct(rateT??scopeR.p)}</p>
           <div class="kbar" aria-hidden="true"><i class=${lvlOf(scopeR.p)||''} style=${{width:Math.min(100,scopeR.p/Math.max(PLAN_FULL,scopeR.p)*100)+'%'}}></i><b style=${{left:PLAN_FULL/Math.max(PLAN_FULL,scopeR.p)*100+'%'}}></b></div>
-          <p class="ks">${isSliced(flt)&&!REAL?html`<${IllTag} /> `:REAL?'Mốc ':'KH '}${moneyShort(scopeR.b)}${up>=0?' · vượt '+moneyShort(up):' · thiếu '+moneyShort(-up)}</p>`:html`<p class="kval">—</p><p class="ks">Chưa có kế hoạch trong tệp</p>`}<//>
-      <${Kpi} icon=${DI.building} label=${REAL?'CTTV đạt mốc tạm':'CTTV đạt kế hoạch'}>
+          <p class="ks">${isSliced(flt)&&!REAL?html`<${IllTag} /> `:PLAN_REF?'Mốc ':'KH '}${moneyShort(scopeR.b)}${up>=0?' · vượt '+moneyShort(up):' · thiếu '+moneyShort(-up)}</p>`:html`<p class="kval">—</p><p class="ks">Chưa có kế hoạch trong tệp</p>`}<//>
+      <${Kpi} icon=${DI.building} label=${PLAN_REF?'CTTV đạt mốc tạm':'CTTV đạt kế hoạch'}>
         ${nRated?html`<p class="kval">${nFull}<small>/ ${nRated} CTTV</small></p>
           <div class="split" role="img" aria-label=${lvlN.ok+' CTTV trên '+LVL_HI+'%, '+lvlN.warn+' CTTV từ '+LVL_LO+' đến '+LVL_HI+'%, '+lvlN.bad+' CTTV dưới '+LVL_LO+'%'}>${['ok','warn','bad'].map(l=>lvlN[l]?html`<span key=${l} class=${'sg '+l} style=${{flexGrow:lvlN[l]}}><b>${lvlN[l]}</b></span>`:null)}</div>
           <p class="ks"><span class="lg ok">trên ${LVL_HI}%</span><span class="lg warn">${LVL_LO}–${LVL_HI}%</span><span class="lg bad">dưới ${LVL_LO}%</span>${isSliced(flt)?html` <${IllTag} />`:null}</p>`
@@ -815,7 +818,9 @@ function Overview({tab,M,flt,setFlt,sort,setSort,onOpen,onBack,backLabel,onAsk,o
     </div>
     ${REAL?html`<details class="basis"><summary>${I.info}<span>Số BIC đến ${M.raw.operational.effective_demo_as_of.split('-').reverse().join('/')} · quy tắc tạm, chờ BIC xác nhận</span><span class="more-l">Cách tính</span></summary>
       <ul>${BICIngest.RULES.map(t=>html`<li key=${t}>${t}</li>`)}
-        <li>${PLAN_NOTE}${AS_OF?' Trong tháng đang chạy, % so mốc = phí lũy kế ÷ (mốc tháng × ngày làm việc đã qua ÷ ngày làm việc cả tháng).':''}</li>
+        <li>${PLAN_NOTE}${AS_OF?' Trong tháng đang chạy, % = phí lũy kế ÷ ('+(PLAN_REF?'mốc':'kế hoạch')+' tháng × ngày làm việc đã qua ÷ ngày làm việc cả tháng).':''}</li>
+        <li>Tháng đang chạy tách hai màu: màu đậm là DTPS (đã hạch toán), màu nhạt là 005 (đã nhập đơn, chưa hạch toán). Các tháng trước chỉ có DTPS đã chốt.</li>
+        <li>Hội Sở Chính không thuộc cụm nào nên không nằm trong phần so sánh theo cụm, nhưng vẫn tính vào tổng toàn hệ thống.</li>
         <li>Tốc độ = dự báo hết tháng ÷ mốc tháng. Dự báo = phí lũy kế ÷ số ngày làm việc đã qua × số ngày làm việc cả tháng, tính từ ngày làm việc thứ 5. Dưới 100%: kém tốc độ. Từ 100% đến dưới ${PACE_HI}%: đủ tốc độ. Từ ${PACE_HI}%: vượt tốc độ.</li>
         <li>Con người ghi sổ theo kỳ: số trong tháng đang chạy là phần BIC đã ghi đến ngày dữ liệu, có thể còn bổ sung khi chốt kỳ. Các tháng trước của Con người dồn vào ngày cuối tháng.</li>
         <li>Thẻ Tăng trưởng so tháng đã chốt gần nhất với cùng tháng năm trước và với tháng liền trước.</li>
@@ -865,7 +870,7 @@ function CompanySentence({M,c,ct,cr,flt}){
 
 function CompanyTable({M,flt,ct,sort,setSort,onOpen,total,withData,scopeName}){
   const filtered=isFiltered(flt);
-  const clR=useMemo(()=>{const m=new Map();for(const id of M.clusterIds){m.set(id,rateAgg(M,ct,M.companies.filter(c=>c.cl===id).map(c=>c.id)));}return m;},[M,ct]);
+  const clR=useMemo(()=>{const m=new Map();for(const id of [...M.clusterIds,'']){m.set(id,rateAgg(M,ct,M.companies.filter(c=>c.cl===id).map(c=>c.id)));}return m;},[M,ct]);
   const rankIn=useMemo(()=>{const m=new Map();for(const id of M.clusterIds){const r=M.companies.filter(c=>c.cl===id&&rateOf(M,ct,c.id)!=null).sort((a,b)=>rateOf(M,ct,b.id)-rateOf(M,ct,a.id));r.forEach((c,i)=>m.set(c.id,{i:i+1,n:r.length}));}return m;},[M,ct]);
   let rows=M.companies.filter(c=>(!flt.cluster||c.cl===flt.cluster)&&(!flt.company||c.id===flt.company)).map(c=>{
     const v=ct.has(c.id)?ct.get(c.id).v:null;const t=(ct.plan||M.target).get(c.id)||null;const p=rateOf(M,ct,c.id);const cr=clR.get(c.cl);

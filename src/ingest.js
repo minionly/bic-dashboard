@@ -12,15 +12,18 @@
 (function (G) {
   'use strict';
   var REV = { MOTOR: 'DTPS', MISC: 'Phí bảo hiểm gốc' };
-  var TNHH = { 'Trách nhiệm - Hỗn hợp': 1, 'Bảo lãnh': 1 };
-  var NA_CO = '00', NA_CH = 'Chưa rõ kênh';
+  var TNHH = { 'Trách nhiệm - Hỗn hợp': 1, 'Bảo lãnh': 1, 'Cyber': 1 };
+  var NA_CO = '00', NA_CH = 'Chưa có thông tin', NA_NAME = 'Chưa có thông tin';
+  /* Phạm vi bán lẻ: Con người không tính kênh Bancas (BIDV) và Bảo hiểm số. Chờ BIC xác nhận; đổi được trong ds.scope. */
+  var DEFAULT_SCOPE = { exclude: { MISC: ['BIDV', 'Bảo hiểm số'] } };
   var PRODUCTS = [{ product_id: 'XCG', product_name: 'Xe cơ giới' }, { product_id: 'CN', product_name: 'Con người' }, { product_id: 'TN_HH', product_name: 'Trách nhiệm – Hỗn hợp' }];
   var RULES = [
-    'Doanh thu Xe cơ giới: exchange_money ở dòng dtt = DTPS. Con người: amount ở dòng Phí bảo hiểm gốc. Doanh thu = âm của tổng.',
-    'Tháng của Xe theo Report_Date. Tháng của Con người theo kỳ account_month, vì Report_Date của Con người là ngày chốt kỳ.',
-    'Tháng hiện tại = DTPS + 005. 005 chỉ lấy dòng thuộc tháng hiện tại, không sau ngày dữ liệu, cùng quy ước dấu với DTPS.',
-    'Nạp lại tệp DTPS hay 005 thì thay số cũ của tháng đó, không cộng dồn. Chưa bỏ dòng trùng hoàn toàn.',
-    'Chưa có kế hoạch của BIC. Mốc tạm = bình quân 3 tháng liền trước.'
+    'Doanh thu Xe cơ giới: exchange_money ở dòng dtt = DTPS. Con người: amount ở dòng Phí bảo hiểm gốc (không tính bồi thường, phí được hưởng). Tệp ghi doanh thu là số âm, nên dashboard đổi dấu.',
+    'Con người không tính kênh BIDV (Bancas) và Bảo hiểm số, chờ BIC xác nhận phạm vi.',
+    'Tháng của Xe theo Report_Date. Tháng của Con người tạm theo kỳ account_month, vì Report_Date của Con người là ngày chốt kỳ; chờ BIC bổ sung cột ngày.',
+    'Tháng hiện tại = DTPS + 005. 005 lấy mọi dòng có Report_Date thuộc tháng hiện tại; dòng mang ngày sau ngày dữ liệu được tính vào ngày dữ liệu. 005 Con người giữ dấu, 005 Xe đổi dấu.',
+    'Giữ nguyên tệp thô, không lọc trùng. Nạp lại tệp DTPS hay 005 thì thay số cũ của tháng đó, không cộng dồn.',
+    'Kế hoạch giao theo CTTV và tháng. Khi xem theo nghiệp vụ hoặc kênh, kế hoạch được chia theo cơ cấu phí 3 tháng liền trước của CTTV (ước tính). Tháng chưa có kế hoạch dùng mốc tạm = bình quân 3 tháng liền trước.'
   ];
   var AL = {
     line: ['line'], source: ['source'],
@@ -108,7 +111,7 @@
     var p = 'XCG', sg = '';
     if (line === 'MISC') { sg = str(g('pg')) || 'Khác'; p = TNHH[sg] ? 'TN_HH' : 'CN'; }
     var iss = str(g('issue'));
-    return { src: src, line: line, rd: rd, date: date, co: code || NA_CO, p: p, sg: sg, ch: ch || NA_CH, k: iss === 'Cấp mới' ? 0 : iss === 'Tái tục' ? 1 : 2, v: -raw, pol: pol, dd: parseDate(g('dd')) };
+    return { src: src, line: line, rd: rd, date: date, co: code || NA_CO, p: p, sg: sg, ch: ch || NA_CH, k: iss === 'Cấp mới' ? 0 : iss === 'Tái tục' ? 1 : 2, v: line === 'MISC' && src === 'DT005' ? raw : -raw, pol: pol, dd: parseDate(g('dd')) };
   }
 
   /* ---------- Bản gọn ---------- */
@@ -120,7 +123,7 @@
   function cellOf(ds, r) {
     var ix = cellIndex(ds), key = [r.co, r.p, r.sg, r.ch].join('|'), i = ix.get(key);
     if (i == null) { i = ds.cells.length; ds.cells.push([r.co, r.p, r.sg, r.ch]); ix.set(key, i); }
-    if (!ds.companies.some(function (c) { return c.id === r.co; })) ds.companies.push({ id: r.co, name: r.co === NA_CO ? 'Chưa phân bổ (005)' : 'CTTV ' + r.co, cl: 'HS' });
+    if (!ds.companies.some(function (c) { return c.id === r.co; })) ds.companies.push({ id: r.co, name: r.co === NA_CO ? NA_NAME : 'CTTV ' + r.co, cl: '' });
     return i;
   }
   function aggDTPS(ds, recs) {
@@ -151,7 +154,7 @@
     var take = recs.filter(function (r) {
       if (r.src !== 'DT005') return false;
       if (r.date.slice(0, 7) !== cur) { st.other++; return false; }
-      if (r.date > asOf) { st.future++; st.futureV += r.v; return false; }
+      if (r.date > asOf) { st.future++; st.futureV += r.v; r.date = asOf; }
       st.kept++; return true;
     });
     ds.d005 = agg005(ds, take);
@@ -205,40 +208,62 @@
   }
 
   /* ---------- Dựng cấu trúc cho các màn hình ---------- */
+  function inScope(ds) {
+    var ex = (ds.scope || DEFAULT_SCOPE).exclude || {}, m = { MOTOR: new Set(ex.MOTOR || []), MISC: new Set(ex.MISC || []) };
+    return ds.cells.map(function (c) { return !m[lineOf(c[1])].has(c[3]); });
+  }
+  /* Kế hoạch BIC theo CTTV × tháng: ds.plans = { '2026': { '02': [12 số VND], ... } } */
+  function planOf(ds, ym) { var y = ds.plans && ds.plans[ym.slice(0, 4)]; if (!y) return null; var i = +ym.slice(5, 7) - 1, out = new Map(); Object.keys(y).forEach(function (co) { var v = +y[co][i] || 0; if (v) out.set(co, v); }); return out; }
   function expand(ds) {
-    var cur = ds.cur, asOf = ds.as_of, cells = ds.cells;
+    var cur = ds.cur, asOf = ds.as_of, cells = ds.cells, ok = inScope(ds);
     var first = ds.dtps.reduce(function (a, r) { return r[0] < a ? r[0] : a; }, cur + '-01');
     var y0 = +first.slice(0, 4), y1 = +cur.slice(0, 4);
     var cal = calendar(y0, y1), dayId = new Map(cal.rows.map(function (r, i) { return [r[0], i]; }));
     var months = [], mIx = new Map();
     cal.rows.forEach(function (r) { if (!mIx.has(r[1])) { mIx.set(r[1], months.length); months.push(r[1]); } });
     var nM = months.length, nC = cells.length;
-    var net = new Float64Array(nC * nM), nw = new Float64Array(nC * nM), rn = new Float64Array(nC * nM), un = new Float64Array(nC * nM), has = new Uint8Array(nC * nM);
+    var net = new Float64Array(nC * nM), nw = new Float64Array(nC * nM), rn = new Float64Array(nC * nM), un = new Float64Array(nC * nM), t5 = new Float64Array(nC * nM), has = new Uint8Array(nC * nM);
     var posts = [];
     ds.dtps.forEach(function (r) {
+      if (!ok[r[1]]) return;
       var id = dayId.get(r[0]); if (id == null) return;
       var m = mIx.get(r[0].slice(0, 7)), k = r[1] * nM + m, t = r[2] + r[3] + r[4];
       net[k] += t; nw[k] += r[2]; rn[k] += r[3]; un[k] += r[4]; has[k] = 1;
       posts.push([id, id, r[1], r[2], r[3], r[4], 'GHI_NHAN']);
     });
     (ds.d005 || []).forEach(function (r) {
+      if (!ok[r[1]]) return;
       var id = dayId.get(r[0]); if (id == null || r[0].slice(0, 7) !== cur) return;
       var k = r[1] * nM + mIx.get(cur);
-      net[k] += r[2]; un[k] += r[2]; has[k] = 1;
-      posts.push([id, id, r[1], 0, 0, r[2], 'GHI_NHAN']);
+      net[k] += r[2]; un[k] += r[2]; t5[k] += r[2]; has[k] = 1;
+      posts.push([id, id, r[1], 0, 0, r[2], 'TAM_TINH_005']);
     });
     posts.sort(function (a, b) { return a[0] - b[0] || a[2] - b[2]; });
-    var curIx = mIx.get(cur), monthEnd = [], plan = [], coPlan = new Map(), sysPlan = new Map();
-    for (var c = 0; c < nC; c++) {
-      for (var m = 0; m <= curIx; m++) {
-        var k = c * nM + m;
-        if (has[k]) monthEnd.push([months[m], c, Math.round(net[k]), Math.round(nw[k]), Math.round(rn[k]), Math.round(un[k]), null, m === curIx ? 'BIC_DTPS_005' : 'BIC_DTPS', 'BIC_DTPS']);
-        if (m >= 3) {
-          var p = (net[k - 1] + net[k - 2] + net[k - 3]) / 3;
+    var curIx = mIx.get(cur), monthEnd = [], plan = [], coPlan = new Map(), sysPlan = new Map(), basis = {};
+    for (var c = 0; c < nC; c++) for (var m = 0; m <= curIx; m++) {
+      var k = c * nM + m;
+      if (has[k]) monthEnd.push([months[m], c, Math.round(net[k]), Math.round(nw[k]), Math.round(rn[k]), Math.round(un[k]), null, m === curIx ? 'BIC_DTPS_005' : 'BIC_DTPS', 'BIC_DTPS', Math.round(t5[k])]);
+    }
+    // Kế hoạch từng tháng: có kế hoạch BIC thì chia xuống ô theo cơ cấu 3 tháng trước của CTTV; không có thì mốc tạm từng ô.
+    var coCells = new Map(); cells.forEach(function (cc, i) { if (!ok[i]) return; var a = coCells.get(cc[0]); if (!a) coCells.set(cc[0], a = []); a.push(i); });
+    var mix = function (i, m) { var t = 0; for (var j = 1; j <= 3; j++) if (m - j >= 0) t += net[i * nM + m - j]; return Math.max(0, t); };
+    for (var m2 = 0; m2 < nM && m2 <= curIx + 12; m2++) {
+      var ym = months[m2], bp = planOf(ds, ym);
+      if (bp) {
+        basis[ym] = 'BIC_PLAN';
+        bp.forEach(function (P, co) {
+          coPlan.set(ym + '|' + co, P); sysPlan.set(ym, (sysPlan.get(ym) || 0) + P);
+          var list = coCells.get(co) || [], w = list.map(function (i) { return mix(i, m2); }), W = w.reduce(function (a, b) { return a + b; }, 0);
+          list.forEach(function (i, j) { var v = W > 0 ? P * w[j] / W : 0; if (v > 0) plan.push([ym, i, Math.round(v), 'BIC_PLAN_CHIA']); });
+        });
+      } else if (m2 >= 3 && m2 <= curIx) {
+        basis[ym] = 'MOC_TAM_3T';
+        for (var i = 0; i < nC; i++) {
+          if (!ok[i]) continue;
+          var kk = i * nM + m2, p = (net[kk - 1] + net[kk - 2] + net[kk - 3]) / 3;
           if (p > 0) {
-            p = Math.round(p); plan.push([months[m], c, p, 'MOC_TAM_3T']);
-            var ck = months[m] + '|' + cells[c][0]; coPlan.set(ck, (coPlan.get(ck) || 0) + p);
-            sysPlan.set(months[m], (sysPlan.get(months[m]) || 0) + p);
+            p = Math.round(p); plan.push([ym, i, p, 'MOC_TAM_3T']);
+            var ck = ym + '|' + cells[i][0]; coPlan.set(ck, (coPlan.get(ck) || 0) + p); sysPlan.set(ym, (sysPlan.get(ym) || 0) + p);
           }
         }
       }
@@ -247,24 +272,24 @@
       schema_version: 'bic-operational-real-v1', currency: 'VND', date_timezone: 'Asia/Ho_Chi_Minh',
       snapshot_generated_on: ds.generated_at, effective_demo_as_of: asOf, historical_period_start: months[0], historical_period_end: cur, plan_period_end: cur,
       data_basis_status: 'SO_BIC_CHUA_CHOT_QUY_TAC',
-      provenance: { BIC_DTPS: 'Tệp DTPS của BIC.', BIC_DTPS_005: 'DTPS cộng doanh thu tạm 005 của tháng hiện tại.', MOC_TAM_3T: 'Mốc tạm, bình quân 3 tháng liền trước. Chưa phải kế hoạch BIC.' },
-      metadata: { real: true, rules: RULES, plan_basis: 'MOC_TAM_3T', default_showcase_period: cur, default_showcase_as_of: asOf, hold_forecast_minimum_workdays: 5, primary_week_mode: 'week_445', hidden_channels: [], note005: ds.note005 || null, uploads: ds.log || [] },
+      provenance: { BIC_DTPS: 'Tệp DTPS của BIC.', BIC_DTPS_005: 'DTPS cộng doanh thu tạm 005 của tháng hiện tại.', BIC_PLAN: 'Kế hoạch BIC giao theo CTTV và tháng.', MOC_TAM_3T: 'Mốc tạm, bình quân 3 tháng liền trước. Chưa phải kế hoạch BIC.' },
+      metadata: { real: true, rules: RULES, plan_basis: basis[cur] || 'NONE', plan_basis_by_month: basis, scope: ds.scope || DEFAULT_SCOPE, default_showcase_period: cur, default_showcase_as_of: asOf, hold_forecast_minimum_workdays: 5, primary_week_mode: 'week_445', hidden_channels: [], note005: ds.note005 || null, uploads: ds.log || [] },
       dimensions: { columns: ['company_id', 'product_id', 'subgroup', 'channel'], rows: cells },
       calendar: cal,
-      month_end: { columns: ['month', 'cell_id', 'net_vnd', 'new_vnd', 'renew_vnd', 'unclassified_vnd', 'source_rows', 'net_origin', 'split_origin'], rows: monthEnd },
+      month_end: { columns: ['month', 'cell_id', 'net_vnd', 'new_vnd', 'renew_vnd', 'unclassified_vnd', 'source_rows', 'net_origin', 'split_origin', 'dt005_vnd'], rows: monthEnd },
       daily_postings: { columns: ['posted_day_id', 'available_day_id', 'cell_id', 'new_vnd', 'renew_vnd', 'unclassified_vnd', 'posting_type'], rows: posts },
       detailed_plan: { columns: ['month', 'cell_id', 'target_vnd', 'origin'], rows: plan },
-      company_plan: { columns: ['month', 'company_id', 'target_vnd', 'origin'], rows: Array.from(coPlan.entries()).map(function (e) { var k = e[0].split('|'); return [k[0], k[1], e[1], 'MOC_TAM_3T']; }) },
-      system_plan: { columns: ['month', 'target_vnd', 'origin'], rows: Array.from(sysPlan.entries()).map(function (e) { return [e[0], e[1], 'MOC_TAM_3T']; }) }
+      company_plan: { columns: ['month', 'company_id', 'target_vnd', 'origin'], rows: Array.from(coPlan.entries()).map(function (e) { var k = e[0].split('|'); return [k[0], k[1], e[1], basis[k[0]]]; }) },
+      system_plan: { columns: ['month', 'target_vnd', 'origin'], rows: Array.from(sysPlan.entries()).map(function (e) { return [e[0], e[1], basis[e[0]]]; }) }
     };
     // Tuần của tháng hiện tại (Thứ Hai đến Chủ Nhật) và facts cho các màn hình theo tuần
     var y = +cur.slice(0, 4), mo = +cur.slice(5, 7), nD = new Date(Date.UTC(y, mo, 0)).getUTCDate(), weeks = [], wOf = [0], w = 0;
     for (var d = 1; d <= nD; d++) {
       var dow = new Date(Date.UTC(y, mo - 1, d)).getUTCDay();
       if (d === 1 || dow === 1) { w++; weeks.push({ week_id: w, start_date: iso(y, mo, d), end_date: iso(y, mo, d), days_in_month: 0, is_partial: false }); }
-      var W = weeks[w - 1]; W.end_date = iso(y, mo, d); W.days_in_month++; wOf[d] = w;
+      var Wk = weeks[w - 1]; Wk.end_date = iso(y, mo, d); Wk.days_in_month++; wOf[d] = w;
     }
-    weeks.forEach(function (W) { W.is_partial = W.days_in_month < 7; });
+    weeks.forEach(function (Wk) { Wk.is_partial = Wk.days_in_month < 7; });
     var fm = new Map();
     posts.forEach(function (r) {
       var dt = cal.rows[r[0]][0]; if (dt.slice(0, 7) !== cur) return;
@@ -273,14 +298,14 @@
     var facts = Array.from(fm.entries()).map(function (e) { var k = e[0].split('|'), cc = cells[+k[1]]; return [+k[0], cc[0], cc[1], cc[2], cc[3], Math.round(e[1]), 1]; });
     return {
       schema_version: 'bic-demo-v1', period: cur, currency: 'VND', amount_scale: 1, measurement_status: 'bic', real: true,
-      companies: ds.companies.map(function (c) { return { company_id: c.id, company_name: c.name, cluster_id: c.cl }; }),
+      companies: ds.companies.map(function (c) { return { company_id: c.id, company_name: c.name, cluster_id: c.cl || '' }; }),
       products: PRODUCTS, weeks: weeks,
       facts_columns: ['week_id', 'company_id', 'product_id', 'subgroup', 'channel', 'amount_minor', 'source_row_count'], facts: facts,
       plan_reference_2026: {}, operational: op
     };
   }
 
-  var API = { RULES: RULES, NA_CO: NA_CO, NA_CH: NA_CH, CsvParser: CsvParser, parseCsvText: parseCsvText, headerMap: headerMap, normalize: normalize, parseDate: parseDate,
+  var API = { RULES: RULES, NA_CO: NA_CO, NA_CH: NA_CH, DEFAULT_SCOPE: DEFAULT_SCOPE, planOf: planOf, CsvParser: CsvParser, parseCsvText: parseCsvText, headerMap: headerMap, normalize: normalize, parseDate: parseDate,
     replaceDTPS: replaceDTPS, replace005: replace005, summarize: summarize, policyMap: policyMap, expand: expand, lineOf: lineOf, lastDay: lastDay };
   G.BICIngest = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;

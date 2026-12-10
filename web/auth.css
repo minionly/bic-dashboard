@@ -78,3 +78,11 @@ body:has(#kn-chip){padding-bottom:64px}
 .kn-tbl th,.kn-tbl td{padding:6px 8px;border-bottom:1px solid #e3ecea;text-align:left}
 .kn-tbl .n,.kn-tbl th:nth-child(n+4){text-align:right;font-variant-numeric:tabular-nums}
 .kn-mut{color:#5b6f6c;font-size:12.5px}
+
+.kn-plan{font-size:12.5px}.kn-plan td,.kn-plan th{padding:4px 5px;white-space:nowrap}
+.kn-plan td.e{min-width:120px}
+.kn-pin{width:84px;height:28px;border:1px solid #d5e3e0;border-radius:6px;padding:0 4px;font-size:12px;-moz-appearance:textfield;text-align:right;font:inherit;font-variant-numeric:tabular-nums}
+.kn-pin:focus{outline:2px solid #006B68;outline-offset:0;border-color:#006B68}
+.kn-tot td{font-weight:700;background:#f3f8f7}
+.kn-sheet.wide{max-width:1180px}
+.kn-pin::-webkit-inner-spin-button,.kn-pin::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}.kn-plan td.e{position:sticky;left:0;background:#fff;z-index:1}

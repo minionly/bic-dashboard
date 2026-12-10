@@ -1,5 +1,5 @@
 /* Dựng bản gọn bic-real-v1 từ thư mục BIC-prep (chạy một lần cho dữ liệu lịch sử).
-   node tools/build_real.js <BIC-prep> <as_of YYYY-MM-DD> <out.json> [demo-data.json để lấy cụm]
+   node tools/build_real.js <BIC-prep> <as_of YYYY-MM-DD> <out.json> <meta.json: {companies:[{id,name,cl,uid}], plans:{năm:{CTTV:[12 số VND]}}}>
    Không đưa dữ liệu vào repo: out.json để ngoài thư mục repo. */
 const fs = require('fs'), path = require('path');
 const B = require('../src/ingest.js');
@@ -9,13 +9,12 @@ function readCsv(file, cb) {
   let H = null; const text = fs.readFileSync(file, 'utf8');
   B.parseCsvText(text, row => { if (!H) { H = B.headerMap(row); H._cols = row; return; } if (row.length > 1) cb(row, H); });
 }
-// CTTV: mã, tên từ dim_cttv; cụm từ bản demo (cùng mã). Hội sở và phần chưa phân bổ vào cụm HS.
-const cl = {};
-if (demo) for (const c of JSON.parse(fs.readFileSync(demo, 'utf8')).companies) cl[c.company_id] = c.cluster_id;
-const companies = [], uid2code = {};
-readCsv(path.join(prep, 'dim_cttv.csv'), (r, H) => { const id = r[0], code = r[1].padStart(2, '0'), name = r[2]; uid2code[id] = code; companies.push({ id: code, name, cl: cl[code] || 'HS', uid: id }); });
-companies.push({ id: B.NA_CO, name: 'Chưa phân bổ (005)', cl: 'HS' });
-const ds = { schema_version: 'bic-real-v1', generated_at: new Date().toISOString().slice(0, 10), as_of: asOf, cur: asOf.slice(0, 7), companies, uid2code, cells: [], dtps: [], d005: [], log: [] };
+// CTTV, cụm và kế hoạch: từ bảng mã đối chiếu của BIC (đã chuyển sang meta.json). Hội sở không thuộc cụm nào.
+const meta = JSON.parse(fs.readFileSync(demo, 'utf8'));
+const companies = meta.companies.map(c => ({ id: c.id, name: c.name, cl: c.cl || '', uid: c.uid })), uid2code = {};
+companies.forEach(c => { if (c.uid) uid2code[c.uid] = c.id; });
+companies.push({ id: B.NA_CO, name: 'Chưa có thông tin', cl: '' });
+const ds = { schema_version: 'bic-real-v1', generated_at: new Date().toISOString().slice(0, 10), as_of: asOf, cur: asOf.slice(0, 7), companies, uid2code, scope: B.DEFAULT_SCOPE, plans: meta.plans || {}, cells: [], dtps: [], d005: [], log: [] };
 const opt = { uid2code };
 // Lịch sử + tháng hiện tại của DTPS: từ agg_daily (đã gộp, chưa lọc trùng)
 const recs = []; let n = 0;

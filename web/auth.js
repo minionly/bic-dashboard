@@ -271,17 +271,17 @@
       document.body.appendChild(adm);
       document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && adm && !adm.hidden) adm.hidden = true; });
     }
-    var tabs = [['log', 'Nhật ký'], ['allow', 'Quản trị viên'], ['data', 'Dữ liệu']];
+    var tabs = [['log', 'Nhật ký'], ['allow', 'Quản trị viên'], ['data', 'Dữ liệu']].concat(curRaw && curRaw.schema_version === 'bic-real-v1' ? [['plan', 'Kế hoạch']] : []);
     var body = el('div', { 'class': 'kn-body' });
     var tabBar = el('div', { 'class': 'kn-tabs', role: 'tablist' }, tabs.map(function (t) {
       return el('button', { type: 'button', role: 'tab', 'aria-selected': t[0] === tab ? 'true' : 'false', text: t[1], on: { click: function () { openAdmin(t[0]); } } });
     }));
-    adm.replaceChildren(el('div', { 'class': 'kn-sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Quản trị' },
+    adm.replaceChildren(el('div', { 'class': 'kn-sheet' + (tab === 'plan' ? ' wide' : ''), role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Quản trị' },
       el('div', { 'class': 'kn-sh' }, el('h2', { text: 'Quản trị' }), el('button', { 'class': 'kn-x', type: 'button', 'aria-label': 'Đóng', text: '×', on: { click: function () { adm.hidden = true; } } })),
       tabBar, body));
     adm.hidden = false;
     body.appendChild(el('p', { text: 'Đang tải…' }));
-    ({ log: admLog, allow: admAllow, data: admData })[tab](body);
+    ({ log: admLog, allow: admAllow, data: admData, plan: admPlan })[tab](body);
   }
 
   function admLog(body) {
@@ -367,12 +367,94 @@
           el('div', null, el('b', { text: fmtBytes(m.raw || 0) }), 'dung lượng gốc'),
           el('div', null, el('b', { text: String(m.n) }), 'mảnh trên Firestore')) : el('p', { text: 'Chưa có dữ liệu.' }),
         m ? el('p', { text: 'Tệp: ' + (m.name || '') + ' · người nạp: ' + (m.by || '') }) : null,
-        me.owner && curRaw && curRaw.schema_version === 'bic-real-v1' ? daily(m) : null,
+        curRaw && curRaw.schema_version === 'bic-real-v1' ? daily(m) : null,
         el('h3', { text: me.owner && curRaw && curRaw.schema_version === 'bic-real-v1' ? 'Thay toàn bộ dữ liệu' : 'Nạp tệp mới' }),
         me.owner ? el('div', null,
           el('p', { text: 'Chọn tệp JSON dữ liệu (cùng định dạng tệp đang dùng), hoặc bản nén .json.gz. Tệp được nén rồi lưu trên Firestore; chỉ người được cấp quyền tải được. Dữ liệu cũ bị thay ngay khi nạp xong.' }),
           file, go, stat)
           : el('p', { text: 'Chỉ chủ trang (' + OWNER + ') nạp được dữ liệu.' }));
+    }).catch(function (e) { fill(body, el('div', { 'class': 'kn-err', text: msg(e) })); });
+  }
+
+  /* ---------- Kế hoạch: phân giao theo CTTV × tháng, sửa trực tiếp hoặc nạp từ Excel ---------- */
+  function admPlan(body) {
+    var ds = curRaw, B = window.BICIngest;
+    if (!ds || ds.schema_version !== 'bic-real-v1') return fill(body, el('p', { text: 'Dữ liệu hiện tại chưa phải số BIC.' }));
+    F.getDoc(F.doc(F.db, 'data', 'current')).then(function (snap) {
+      var meta = snap.exists() ? snap.data() : null;
+      var cos = ds.companies.filter(function (c) { return c.id !== B.NA_CO; }).slice().sort(function (a, b) { return a.id === '01' ? 1 : b.id === '01' ? -1 : a.name.localeCompare(b.name, 'vi'); });
+      var years = Object.keys(ds.plans || {}).sort();
+      var curY = ds.cur.slice(0, 4);
+      var work = JSON.parse(JSON.stringify(ds.plans || {}));
+      var year = work[curY] ? curY : (years[years.length - 1] || curY);
+      var holder = el('div'), stat = el('div');
+      function tr(v) { return Math.round(v / 1e4) / 100; }   // VND -> triệu, 2 số lẻ
+      function fmtT(v) { return (v / 1e9).toFixed(2).replace('.', ',') + ' tỷ'; }
+      function render() {
+        var P = work[year] || {}, inputs = [];
+        var tot = new Array(12).fill(0);
+        cos.forEach(function (c) { (P[c.id] || []).forEach(function (v, i) { tot[i] += +v || 0; }); });
+        var all = tot.reduce(function (a, b) { return a + b; }, 0);
+        var ysel = el('select', { 'class': 'kn-in', style: 'width:auto;height:36px', on: { change: function (e) { if (e.target.value === '+') { var y = String(+(years[years.length - 1] || curY) + 1); if (!work[y]) { work[y] = {}; years.push(y); } year = y; } else year = e.target.value; render(); } } },
+          years.concat(work[year] && years.indexOf(year) < 0 ? [year] : []).map(function (y) { var o = el('option', { value: y, text: 'Năm ' + y }); if (y === year) o.selected = true; return o; }).concat([el('option', { value: '+', text: 'Thêm năm ' + (+(years[years.length - 1] || curY) + 1) })]));
+        var head = el('tr', null, [el('th', { text: 'CTTV' })].concat(Array.from({ length: 12 }, function (_, i) { return el('th', { 'class': 'n', text: 'T' + (i + 1) }); })).concat([el('th', { 'class': 'n', text: 'Cả năm' })]));
+        var rows = cos.map(function (c) {
+          var arr = P[c.id] || new Array(12).fill(0), sum = arr.reduce(function (a, b) { return a + (+b || 0); }, 0);
+          return el('tr', null, [el('td', { 'class': 'e', text: c.name })].concat(arr.map(function (v, i) {
+            var inp = el('input', { type: 'number', step: '0.01', min: '0', 'class': 'kn-pin', value: v ? String(tr(v)) : '', 'aria-label': c.name + ' tháng ' + (i + 1) + ' (triệu đồng)',
+              on: { change: function (e) { var x = parseFloat(String(e.target.value).replace(',', '.')); if (!work[year]) work[year] = {}; if (!work[year][c.id]) work[year][c.id] = new Array(12).fill(0); work[year][c.id][i] = isFinite(x) ? Math.round(x * 1e6) : 0; render(); } } });
+            return el('td', null, inp);
+          })).concat([el('td', { 'class': 'n', text: sum ? tr(sum).toLocaleString('vi-VN') : '' })]));
+        });
+        var foot = el('tr', { 'class': 'kn-tot' }, [el('td', { text: 'Tổng (tỷ)' })].concat(tot.map(function (v) { return el('td', { 'class': 'n', text: v ? (v / 1e9).toFixed(2).replace('.', ',') : '' }); })).concat([el('td', { 'class': 'n', text: all ? (all / 1e9).toFixed(2).replace('.', ',') : '' })]));
+        var xin = el('input', { type: 'file', accept: '.xlsx,.xls,.csv', style: 'display:none', on: { change: function (e) { var f = e.target.files[0]; if (f) importXlsx(f); e.target.value = ''; } } });
+        holder.replaceChildren(
+          el('div', { style: 'display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:4px 0 10px' }, ysel,
+            el('button', { 'class': 'kn-btn', type: 'button', text: 'Tải mẫu Excel', style: 'width:auto;padding:0 14px', on: { click: exportXlsx } }),
+            el('button', { 'class': 'kn-btn', type: 'button', text: 'Nạp từ Excel', style: 'width:auto;padding:0 14px', on: { click: function () { xin.click(); } } }), xin,
+            el('button', { 'class': 'kn-btn pri', type: 'button', text: 'Lưu kế hoạch', style: 'width:auto;padding:0 18px', on: { click: save } })),
+          el('p', { 'class': 'kn-mut', text: 'Đơn vị: triệu đồng. Kế hoạch giao tổng cho CTTV (gồm Xe cơ giới và Con người), chưa chia theo nghiệp vụ hay kênh. Tháng có kế hoạch thì dashboard dùng kế hoạch; tháng chưa có thì dùng mốc tạm (bình quân 3 tháng trước).' }),
+          el('div', { 'class': 'kn-scroll' }, el('table', { 'class': 'kn-tbl kn-plan' }, el('thead', null, head), el('tbody', null, rows.concat([foot])))),
+          stat);
+      }
+      function exportXlsx() {
+        loadXlsx().then(function (X) {
+          var P = work[year] || {}, aoa = [['Mã CTTV', 'Đơn vị'].concat(Array.from({ length: 12 }, function (_, i) { return 'T' + (i + 1); }))];
+          cos.forEach(function (c) { aoa.push([c.id, c.name].concat((P[c.id] || new Array(12).fill(0)).map(function (v) { return tr(+v || 0); }))); });
+          var wb = X.utils.book_new(), ws = X.utils.aoa_to_sheet(aoa); ws['!cols'] = [{ wch: 8 }, { wch: 22 }];
+          X.utils.book_append_sheet(wb, ws, 'Kế hoạch ' + year);
+          X.writeFile(wb, 'Ke hoach ' + year + ' (trieu dong).xlsx');
+        }).catch(function (e) { stat.replaceChildren(el('div', { 'class': 'kn-err', text: msg(e) })); });
+      }
+      function importXlsx(f) {
+        loadXlsx().then(function (X) { return f.arrayBuffer().then(function (b) {
+          var wb = X.read(new Uint8Array(b), { type: 'array' }), aoa = X.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true, defval: '' });
+          var byId = {}, byName = {}; cos.forEach(function (c) { byId[c.id] = c.id; byName[c.name.toLowerCase().replace(/\s+/g, ' ').trim()] = c.id; });
+          var got = 0, miss = [], P = {};
+          aoa.forEach(function (r) {
+            var a = String(r[0] == null ? '' : r[0]).trim(), b = String(r[1] == null ? '' : r[1]).trim();
+            var id = byId[a.length === 1 ? '0' + a : a] || byName[b.toLowerCase().replace(/\s+/g, ' ')] || byName[a.toLowerCase().replace(/\s+/g, ' ')];
+            var vals = r.slice(2, 14).map(function (v) { var x = typeof v === 'number' ? v : parseFloat(String(v).replace(/\./g, '').replace(',', '.')); return isFinite(x) ? Math.round(x * 1e6) : NaN; });
+            if (!id) { if (b && vals.some(function (v) { return v > 0; })) miss.push(b || a); return; }
+            if (vals.filter(function (v) { return !isNaN(v); }).length < 12) return;
+            P[id] = vals; got++;
+          });
+          if (!got) throw new Error('Không đọc được dòng nào. Dùng đúng mẫu: cột A mã CTTV, cột B tên, cột C đến N là tháng 1 đến 12, đơn vị triệu đồng.');
+          work[year] = P; render();
+          stat.replaceChildren(el('p', { text: 'Đã đọc ' + got + ' CTTV cho năm ' + year + '. Kiểm tra bảng rồi bấm Lưu kế hoạch.' + (miss.length ? ' Không khớp tên: ' + miss.join(', ') + '.' : '') }));
+        }); }).catch(function (e) { stat.replaceChildren(el('div', { 'class': 'kn-err', text: msg(e) })); });
+      }
+      function save(e) {
+        var btn = e.currentTarget;
+        var nd = JSON.parse(JSON.stringify(ds)); delete nd._cix;
+        Object.keys(work).forEach(function (y) { if (!Object.keys(work[y]).length) delete work[y]; });
+        nd.plans = work;
+        nd.log = (nd.log || []).concat([{ at: new Date().toISOString(), by: me.email, what: 'Sửa kế hoạch năm ' + year }]).slice(-60);
+        btn.disabled = true;
+        putData(nd, 'Sửa kế hoạch ' + year, meta, btn, stat).then(function () { curRaw = nd; }).catch(function (er) { btn.disabled = false; stat.replaceChildren(el('div', { 'class': 'kn-err', text: msg(er) })); });
+      }
+      fill(body, el('h3', { text: 'Phân giao kế hoạch' }), holder);
+      render();
     }).catch(function (e) { fill(body, el('div', { 'class': 'kn-err', text: msg(e) })); });
   }
 

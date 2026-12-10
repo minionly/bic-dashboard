@@ -76,19 +76,20 @@ function HeroChart({M,sAll,sRen,D,setD,pace,view,allLab}){
     const cum=[0];for(let d=1;d<=n;d++)cum.push(cum[d-1]+(d<=D?sAll[d]:0));const fc=[];let v=cum[D];if(pace.ok)for(let d=D;d<=n;d++){if(d>D&&S.isWD(d))v+=pace.rate;fc.push([d,v]);}
     const pl=[];for(let d=0;d<=n;d++)pl.push(P?P*S.wdTo(d)/S.wdN:0);const mx=Math.max(P||0,pace.ok?pace.fc:0,cum[D])||1,top=mx*1.1,y=u=>H-B-(u/top)*(H-T-B),xe=d=>L+d*bw;
     const U=mx>=2e9?{d:1e9,f:mx>=2e10?0:1,t:'tỷ đồng'}:{d:1e6,f:0,t:'triệu đồng'};const uf=u=>nf(U.f,U.f).format(u/U.d);
-    return html`<svg ref=${svg} class="hchart" viewBox=${'0 0 '+W+' '+H} role="img" aria-label=${'Phí lũy kế từ '+dLab(M,1)+' đến '+dLab(M,D)+': '+money(cum[D])+(P?'; kế hoạch lũy kế tới ngày này '+money(pl[D]):'')+(pace.ok&&D<n?'. Dự báo hết tháng '+money(pace.fc):'')}>
+    return html`<svg ref=${svg} class=${"hchart"+(REAL?" real":"")} viewBox=${'0 0 '+W+' '+H} role="img" aria-label=${'Phí lũy kế từ '+dLab(M,1)+' đến '+dLab(M,D)+': '+money(cum[D])+(P?'; kế hoạch lũy kế tới ngày này '+money(pl[D]):'')+(pace.ok&&D<n?'. Dự báo hết tháng '+money(pace.fc):'')}>
       ${D<n?html`<rect class="aft" x=${xe(D)} y=${T} width=${xe(n)-xe(D)} height=${H-T-B}/>`:null}
       ${[0.25,0.5,0.75,1].map(k=>html`<g key=${k}><line class="grid" x1=${L} x2=${W-R} y1=${y(mx*k)} y2=${y(mx*k)}/><text class="ax" x=${L-6} y=${y(mx*k)+4} text-anchor="end">${uf(mx*k)}</text></g>`)}
       ${days.filter(d=>d===1||d%5===0||d===n||d===D).map(d=>html`<text key=${d} class=${'ax'+(d===D?' cur':'')} x=${xe(d)} y=${H-9} text-anchor="middle">${d}</text>`)}
       ${P?html`<line class="grid dk" x1=${L} x2=${W-R} y1=${y(P)} y2=${y(P)}/><polyline class="pline" fill="none" points=${pl.map((u,d)=>xe(d).toFixed(1)+','+y(u).toFixed(1)).join(' ')}/>`:null}
       <path class="area" d=${'M'+xe(0)+','+y(0)+' '+cum.slice(0,D+1).map((u,d)=>'L'+xe(d).toFixed(1)+','+y(u).toFixed(1)).join(' ')+' L'+xe(D)+','+y(0)+' Z'}/>
+      ${REAL&&sRen?(()=>{const cd=[0];for(let d=1;d<=D;d++)cd.push(cd[d-1]+sRen[d]);return cd[D]<cum[D]-1?html`<path class="area a5" d=${'M'+xe(0)+','+y(0)+' '+cum.slice(0,D+1).map((u,d)=>'L'+xe(d).toFixed(1)+','+y(u).toFixed(1)).join(' ')+' L'+xe(D)+','+y(0)+' Z'}/><path class="area d1" d=${'M'+xe(0)+','+y(0)+' '+cd.map((u,d)=>'L'+xe(d).toFixed(1)+','+y(u).toFixed(1)).join(' ')+' L'+xe(D)+','+y(0)+' Z'}/>`:null;})():null}
       <polyline class="actual" fill="none" points=${cum.slice(0,D+1).map((u,d)=>xe(d).toFixed(1)+','+y(u).toFixed(1)).join(' ')}/>
       <polyline class="fcl" fill="none" points=${fc.map(([d,u])=>xe(d).toFixed(1)+','+y(u).toFixed(1)).join(' ')}/>
       <line class="now" x1=${xe(D)} x2=${xe(D)} y1=${T} y2=${H-B}/>
       ${days.map(d=>html`<rect key=${d} class="hitc" x=${xe(d)-bw/2} y=${T} width=${bw} height=${H-T-B} onClick=${()=>setD(d)}><title>${'Xem tại ngày '+dLab(M,d)}</title></rect>`)}
       <text class="lab ac" x=${Math.min(xe(D)+12,W-R-200)} y=${Math.min(H-B-8,y(cum[D])+18)}>${D<n?'Lũy kế '+dLab(M,D):'Cả tháng'}: ${mS(cum[D])}</text>
       ${D<n&&pace.ok?html`<text class="lab fc" x=${W-R-4} y=${Math.max(T+10,y(pace.fc)-8)} text-anchor="end">Dự báo ${mS(pace.fc)}</text>`:D<n?html`<text class="lab fc" x=${W-R-4} y=${T+12} text-anchor="end">Chưa đủ ${S.minWD} ngày làm việc</text>`:null}
-      ${P?html`<text class="lab pl" x=${L+6} y=${y(P)-6}>${REAL?"Mốc tạm":"KH tháng"} ${mS(P)}</text>`:null}
+      ${P?html`<text class="lab pl" x=${L+6} y=${y(P)-6}>${PLAN_REF?"Mốc tạm":"KH tháng"} ${mS(P)}</text>`:null}
       ${handle(xe(D),y(cum[D]))}
       <text class="ax un" x="2" y=${T-10}>${U.t}</text>
     </svg>`;}
@@ -101,7 +102,7 @@ function HeroChart({M,sAll,sRen,D,setD,pace,view,allLab}){
   const lineLY=pace.line?y(pace.line)+(needUp?15:-6):null,needLY=needY!=null?needY+(needUp?-6:15):null;
   const hit=c=>[lineLY,needLY].some(b=>b!=null&&c+13>b-12&&c-13<b+4)||c<T+11||c>H-B-11;let dty=dy;for(const o of [0,-24,24,-46,46,-68,68]){if(!hit(dy+o)){dty=dy+o;break;}}
   const px=left?dx-16-dw:dx+16;
-  return html`<svg ref=${svg} class="hchart" viewBox=${'0 0 '+W+' '+H} role="img" aria-label=${'Phí từng ngày từ '+dLab(M,1)+' đến '+dLab(M,D)+'. Bình quân '+money(pace.rate)+' mỗi ngày làm việc'+(pace.line?', mục tiêu ngày '+money(pace.line):'')+'. Riêng ngày '+dLab(M,D)+': '+money(pace.day)}>
+  return html`<svg ref=${svg} class=${"hchart"+(REAL?" real":"")} viewBox=${'0 0 '+W+' '+H} role="img" aria-label=${'Phí từng ngày từ '+dLab(M,1)+' đến '+dLab(M,D)+'. Bình quân '+money(pace.rate)+' mỗi ngày làm việc'+(pace.line?', mục tiêu ngày '+money(pace.line):'')+'. Riêng ngày '+dLab(M,D)+': '+money(pace.day)}>
     <defs><pattern id="hc-h" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#E3EFEC"/><rect width="2.5" height="6" fill="#B7D6D0"/></pattern></defs>
     ${days.filter(d=>!S.isWD(d)).map(d=>html`<rect key=${d} class="we" x=${x(d)} y=${T} width=${bw} height=${H-T-B}/>`)}
     ${[0.25,0.5,0.75,1].map(k=>html`<g key=${k}><line class="grid" x1=${L} x2=${W-R} y1=${y(mx*k)} y2=${y(mx*k)}/><text class="ax" x=${L-6} y=${y(mx*k)+4} text-anchor="end">${uf(mx*k)}</text></g>`)}
@@ -114,7 +115,7 @@ function HeroChart({M,sAll,sRen,D,setD,pace,view,allLab}){
     <polyline class="trend" fill="none" points=${tr.map(([d,u])=>(x(d)+bw/2).toFixed(1)+','+y(u).toFixed(1)).join(' ')}/>
     ${days.filter(d=>d<=D&&sAll[d]>0&&showLab(d)).map(d=>html`<text key=${d} class=${'bv'+(d===D?' cur':'')} x=${x(d)+bw/2} y=${y(sAll[d])-4} text-anchor="middle">${uf(sAll[d])}</text>`)}
     ${days.map(d=>html`<rect key=${d} class="hitc" x=${x(d)} y=${T} width=${bw} height=${H-T-B} onClick=${()=>setD(d)}><title>${'Xem tại ngày '+dLab(M,d)+(S.isWD(d)?'':S.holOf(d)?' · '+S.holOf(d):' · cuối tuần')}</title></rect>`)}
-    ${pace.line?html`<text class="lab pl" x=${W-R-4} y=${lineLY} text-anchor="end">${REAL?"Mốc tạm/ngày":"Mục tiêu ngày"} ${mS(pace.line)}</text>`:null}
+    ${pace.line?html`<text class="lab pl" x=${W-R-4} y=${lineLY} text-anchor="end">${PLAN_REF?"Mốc tạm/ngày":"Mục tiêu ngày"} ${mS(pace.line)}</text>`:null}
     ${needY!=null?html`<text class=${'lab nd '+(needUp?'up':'dn')} x=${W-R-4} y=${needLY} text-anchor="end">Cần ${mS(Math.max(0,pace.need))}/ngày từ ${dLab(M,Math.min(n,D+1))}</text>`:null}
     ${tr.length?html`<g class="dotlab"><rect x=${px} y=${dty-11} width=${dw} height="22" rx="11"/><text x=${px+dw/2} y=${dty+4} text-anchor="middle">${dl}</text></g>${handle(dx,dy)}`:null}
     <text class="ax un" x="2" y=${T-10}>${U.t}</text>
@@ -188,7 +189,7 @@ function TrendHero({M:M0,flt,setFlt,D:D0,setD:setD0,onOpen,inScope,scopeName,sin
         <button type="button" class="hbtn sq fw" onClick=${()=>A.set(Math.min(A.max,A.v+1))} disabled=${A.v>=A.max} aria-label=${'Tiến một '+A.u}>${I.back}</button>
         <b class=${'dnow'+(yr?' wide':'')}>${A.lab}</b>`;})()}</div></header>
     <div class="card-b">
-      ${yr?html`${REAL?html`<p class="simline"><b>Số BIC</b> · kỳ ${perLabel(per).toLowerCase()}${yr?'':' · đang xem ngày '+dD+'/'+S.Y}. Mốc tạm = bình quân 3 tháng trước, chưa phải kế hoạch BIC. Con người ghi sổ theo kỳ.</p>`:html`<p class="simline"><b>Dữ liệu vận hành mô phỏng</b> · kỳ ${perLabel(per).toLowerCase()}${yr?'':' · đang xem ngày '+dD+'/'+S.Y}. ${S.srcMonth?'Tổng phí cả tháng khớp tệp BIC bàn giao; ngày ghi sổ là mô phỏng.':'Cả tổng tháng lẫn ngày ghi sổ của kỳ này là mô phỏng.'} Kế hoạch chi tiết theo nghiệp vụ và kênh, dự báo là mô phỏng.</p>`}
+      ${yr?html`${REAL?html`<p class="simline"><b>Số BIC</b> · kỳ ${perLabel(per).toLowerCase()}${yr?'':' · đang xem ngày '+dD+'/'+S.Y}. ${PLAN_REF?'Mốc tạm = bình quân 3 tháng trước, chưa phải kế hoạch BIC.':'Kế hoạch BIC giao theo CTTV; theo nghiệp vụ, kênh là ước tính.'} Con người ghi sổ theo kỳ.</p>`:html`<p class="simline"><b>Dữ liệu vận hành mô phỏng</b> · kỳ ${perLabel(per).toLowerCase()}${yr?'':' · đang xem ngày '+dD+'/'+S.Y}. ${S.srcMonth?'Tổng phí cả tháng khớp tệp BIC bàn giao; ngày ghi sổ là mô phỏng.':'Cả tổng tháng lẫn ngày ghi sổ của kỳ này là mô phỏng.'} Kế hoạch chi tiết theo nghiệp vụ và kênh, dự báo là mô phỏng.</p>`}
       <${YearPane} M=${M} X=${X} mode=${view} cur=${curV} setCur=${setCurV} scopeName=${scopeName} single=${single} flt=${flt} setFlt=${setFlt} onOpen=${onOpen} />`:html`
       <div class="hero-grid">
         <div class="hero-chart"><${HeroChart} M=${M} sAll=${X.all.s} sRen=${X.renew.s} D=${D} setD=${setD} pace=${p} view=${view} allLab=${allLab} />
@@ -216,7 +217,7 @@ function TrendHero({M:M0,flt,setFlt,D:D0,setD:setD0,onOpen,inScope,scopeName,sin
           :below?html`<p class="hx-t">Giữ nhịp hiện tại, hết tháng ${S.Mo} dự báo đạt <b>${mS(p.fc)}</b>, bằng <b>${pct(p.pctFc)}</b> kế hoạch tháng: thiếu <b>${mS(p.gap)}</b>, cần tăng thêm <b>${mRate(p.add)}</b> mỗi ngày làm việc còn lại.</p>`
           :html`<p class="hx-t">Giữ nhịp hiện tại, hết tháng ${S.Mo} dự báo đạt <b>${mS(p.fc)}</b>, bằng <b>${pct(p.pctFc)}</b> kế hoạch tháng: vượt <b>${mS(-p.gap)}</b>.</p>`}
           </div></div>
-      ${REAL?html`<p class="simline"><b>Số BIC</b> · kỳ ${perLabel(per).toLowerCase()}${yr?'':' · đang xem ngày '+dD+'/'+S.Y}. Mốc tạm = bình quân 3 tháng trước, chưa phải kế hoạch BIC. Con người ghi sổ theo kỳ.</p>`:html`<p class="simline"><b>Dữ liệu vận hành mô phỏng</b> · kỳ ${perLabel(per).toLowerCase()}${yr?'':' · đang xem ngày '+dD+'/'+S.Y}. ${S.srcMonth?'Tổng phí cả tháng khớp tệp BIC bàn giao; ngày ghi sổ là mô phỏng.':'Cả tổng tháng lẫn ngày ghi sổ của kỳ này là mô phỏng.'} Kế hoạch chi tiết theo nghiệp vụ và kênh, dự báo là mô phỏng.</p>`}
+      ${REAL?html`<p class="simline"><b>Số BIC</b> · kỳ ${perLabel(per).toLowerCase()}${yr?'':' · đang xem ngày '+dD+'/'+S.Y}. ${PLAN_REF?'Mốc tạm = bình quân 3 tháng trước, chưa phải kế hoạch BIC.':'Kế hoạch BIC giao theo CTTV; theo nghiệp vụ, kênh là ước tính.'} Con người ghi sổ theo kỳ.</p>`:html`<p class="simline"><b>Dữ liệu vận hành mô phỏng</b> · kỳ ${perLabel(per).toLowerCase()}${yr?'':' · đang xem ngày '+dD+'/'+S.Y}. ${S.srcMonth?'Tổng phí cả tháng khớp tệp BIC bàn giao; ngày ghi sổ là mô phỏng.':'Cả tổng tháng lẫn ngày ghi sổ của kỳ này là mô phỏng.'} Kế hoạch chi tiết theo nghiệp vụ và kênh, dự báo là mô phỏng.</p>`}
       ${D===n&&lateT?html`<div class="latebox" role="status"><p><b>Lô về sau ngày cắt.</b> ${lateT.map(x=>ops.cellLabel(x.ci)+': '+mS(x.v)+', ghi sổ ngày '+x.d+'/'+S.Mo+', có trong dữ liệu từ '+dateVN(x.ad)).join('; ')}. ${bfE?'Đang xem số sau nạp bù: đã gồm lô này.':'Số tại '+dD+' chưa gồm lô này: cần xác nhận lô đang chờ theo nhật ký nhập.'}</p>
         <span class="seg dimseg" role="group" aria-label="Trạng thái dữ liệu cuối kỳ"><button type="button" aria-pressed=${!bf?'true':'false'} onClick=${()=>setBf(false)}>Tại ${dD}</button><button type="button" aria-pressed=${bf?'true':'false'} onClick=${()=>setBf(true)}>Sau nạp bù${ops.effDate?' '+dateVN(ops.effDate):''} · +${mS(lateSum)}</button></span></div>`:null}
       ${hasP?html`<div class="m3" role="group" aria-label="Ba chỉ tiêu về phần còn thiếu">

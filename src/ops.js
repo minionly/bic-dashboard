@@ -30,13 +30,15 @@ function buildOps(M){
     const mi=mIdx.get(period);if(mi==null)return null;const key=period+(bf?'+':'');if(vc.has(key))return vc.get(key);
     const info=mInfo[mi];const [Y,Mo]=period.split('-').map(Number);const n=info.n,mEnd=info.d0+n-1,base=(Y-Y0)*12;
     const wdCum=[0];for(let d=1;d<=n;d++)wdCum.push(wdCum[d-1]+info.bd[d]);
-    const vcs=cells.map((c,i)=>({...c,act:isNaN(net[i][mi])?0:net[i][mi],has:!isNaN(net[i][mi]),plan:isNaN(pl[i][mi])?0:pl[i][mi],planR:0,dd:null,ddN:null,ddR:null,ddU:null,src:!!srcNet[i][mi],srcSplit:!!srcSplit[i][mi],actY:new Float64Array(13),planY:new Float64Array(13),hasY:new Uint8Array(13),ev:null}));
+    const vcs=cells.map((c,i)=>({...c,act:isNaN(net[i][mi])?0:net[i][mi],has:!isNaN(net[i][mi]),plan:isNaN(pl[i][mi])?0:pl[i][mi],planR:0,dd:null,ddN:null,ddR:null,ddU:null,dd5:null,a5:0,src:!!srcNet[i][mi],srcSplit:!!srcSplit[i][mi],actY:new Float64Array(13),planY:new Float64Array(13),hasY:new Uint8Array(13),ev:null}));
     for(const c of vcs){const i=c.id;for(let m=1;m<=12;m++){const a=net[i][base+m-1],p=pl[i][base+m-1];c.actY[m]=isNaN(a)?0:a;c.hasY[m]=isNaN(a)?0:1;c.planY[m]=isNaN(p)?0:p;}}
     const late=[];
     for(const r of byM[mi]){const pd=r[PI.posted_day_id],ad=r[PI.available_day_id],ci=r[PI.cell_id],d=pd-info.d0+1,a=r[PI.new_vnd]||0,b=r[PI.renew_vnd]||0,u=r[PI.unclassified_vnd]||0,ty=r[PI.posting_type];
       if(ad>mEnd){late.push({d,ad:cal[ad][CI.date],ci,v:a+b+u});if(!bf)continue;}   // lô về sau ngày cuối tháng: chỉ tính khi xem ở trạng thái sau nạp bù
       const c=vcs[ci];if(!c.dd){c.dd=new Float64Array(n+1);c.ddN=new Float64Array(n+1);c.ddR=new Float64Array(n+1);c.ddU=new Float64Array(n+1);}
-      c.dd[d]+=a+b+u;c.ddN[d]+=a;c.ddR[d]+=b;c.ddU[d]+=u;if(ty!=='GHI_NHAN')(c.ev=c.ev||[]).push({d,v:a+b+u,ty});}
+      c.dd[d]+=a+b+u;c.ddN[d]+=a;c.ddR[d]+=b;c.ddU[d]+=u;
+      if(ty==='TAM_TINH_005'){if(!c.dd5)c.dd5=new Float64Array(n+1);c.dd5[d]+=a+b+u;c.a5+=a+b+u;}   // 005: doanh thu tạm, tách màu trong tháng đang chạy
+      else if(ty!=='GHI_NHAN')(c.ev=c.ev||[]).push({d,v:a+b+u,ty});}
     let MoLast=0;for(let m=1;m<=12;m++)if(byM[base+m-1]&&byM[base+m-1].length)MoLast=m;
     const wkOf=[0],wkByM=Array.from({length:12},()=>[]),wbd=new Float64Array(54),wRange=[null],mbd=new Float64Array(13);
     for(let m=1;m<=12;m++){const inf=mInfo[base+m-1];if(!inf)continue;for(let d=1;d<=inf.n;d++){const id=inf.d0+d-1,w=wkNo(id),dt=cal[id][CI.date];if(!wkOf[w]){wkOf[w]=m;wkByM[m-1].push(w);wRange[w]=[dt,dt];}else wRange[w][1]=dt;wbd[w]+=inf.bd[d];mbd[m]+=inf.bd[d];}}

@@ -35,13 +35,14 @@ service cloud.firestore {
     }
 
     // Dữ liệu dashboard: data/current trỏ tới các mảnh trong chunks
+    // Quản trị viên (anh Tuấn…) nạp số hằng ngày và sửa kế hoạch nên được ghi dữ liệu
     match /data/{doc} {
       allow read: if canView();
-      allow write: if isOwner();
+      allow write: if isAdmin();
     }
     match /chunks/{c} {
       allow read: if canView();
-      allow write: if isOwner();
+      allow write: if isAdmin();
     }
 
     // Nhật ký: ai vào được, ai bị từ chối

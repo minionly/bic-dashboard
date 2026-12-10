@@ -962,3 +962,11 @@ button.cd-r:hover:not(:disabled){background:#fff}button.cd-r:focus-visible{outli
 .card-h .gw-sel option{color:#111;background:#fff}
 .card-h .gw-sel:focus-visible{outline:2px solid #fff;outline-offset:2px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* v37 · tháng đang chạy: DTPS màu đậm, 005 màu nhạt */
+.hchart.real .b-ren{fill:#0B6E69}.hchart.real .b-new{fill:#8FD0C8}
+.hchart.real .area.a5{fill:#BFE6E1;opacity:1}.hchart.real .area.d1{fill:#0B6E69;opacity:.42}
+.sq.d1{background:#0B6E69}.sq.d5{background:#8FD0C8}
+.k5{display:flex;height:8px;border-radius:4px;overflow:hidden;margin:8px 0 4px;background:#e6efed}
+.k5 i{display:block;height:100%}.k5 .d1{background:#0B6E69}.k5 .d5{background:#8FD0C8}
+.lg.d1::before{background:#0B6E69}.lg.d5::before{background:#8FD0C8}

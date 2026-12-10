@@ -7,7 +7,7 @@ const PACE_HI=105;
 const paceState=r=>r==null?null:r>=PACE_HI?'up':r>=100?'ok':'bad';
 const PACE_T={up:'Vượt tốc độ',ok:'Đủ tốc độ',bad:'Kém tốc độ'};
 const gPct=p=>p==null||!isFinite(p)?'—':(p>0?'+':p<0?MINUS:'')+nf(1,1).format(Math.abs(p))+'%';
-const KHW=()=>REAL?'mốc tạm':'kế hoạch';
+const KHW=()=>PLAN_REF?'mốc tạm':'kế hoạch';
 const gM=v=>Math.abs(v)<1e6?'0':signM(v);
 const coLabel=(M,k)=>M.coById.get(k).name.replace(/^BIC /,'');
 
@@ -59,8 +59,9 @@ function DeepBtn({on,set,id}){
 function PaceBoard({M,flt,setFlt,D,setD,onOpen,inScope,scopeName}){
   const S=M.syn,n=S.nDays;const [view,setView]=useState('cum');const [deep,setDeep]=useState(false);
   const pred=useMemo(()=>c=>matchPC(c,flt)&&inScope(M.coById.get(c.co)),[M,flt.product,flt.channel,flt.cluster,flt.company]);
-  const ser=useMemo(()=>{const a=new Float64Array(n+1),r=new Float64Array(n+1);
-    for(const c of S.cells){if(!c.dd||!pred(c))continue;for(let d=1;d<=n;d++){a[d]+=c.dd[d];if(c.ddR)r[d]+=c.ddR[d];}}return {a,r};},[S,pred]);
+  // Số thật: r = phần DTPS (màu đậm), phần còn lại là 005 (màu nhạt). Bản demo: r = tái tục.
+  const ser=useMemo(()=>{const a=new Float64Array(n+1),r=new Float64Array(n+1);let t5=0;
+    for(const c of S.cells){if(!c.dd||!pred(c))continue;for(let d=1;d<=n;d++){a[d]+=c.dd[d];if(REAL)r[d]+=c.dd[d]-(c.dd5?c.dd5[d]:0);else if(c.ddR)r[d]+=c.ddR[d];}t5+=c.a5||0;}return {a,r,t5};},[S,pred]);
   const R=useMemo(()=>paceRows(M,pred,D),[M,pred,D]);
   const P=R.sys.P,pace=paceOf(M,ser.a,P,D),ended=D>=n,hasP=P>0;
   const ratio=hasP&&(pace.ok||ended)?(ended?pace.mtd/P*100:pace.pctFc):null;const st=paceState(ratio);
@@ -87,8 +88,8 @@ function PaceBoard({M,flt,setFlt,D,setD,onOpen,inScope,scopeName}){
     <div class="card-b">
       <div class="pz-top">
         <div class="pz-chart" ref=${chRef}><${HeroChart} M=${M} sAll=${ser.a} sRen=${ser.r} D=${D} setD=${setD} pace=${pace} view=${view} allLab=${false} />
-          <p class="pz-lg">${view==='cum'?html`<span><i class="ln ac"></i>Lũy kế thực tế</span><span><i class="ln pl"></i>${REAL?'Mốc tạm lũy kế':'Kế hoạch lũy kế'}</span>${pace.ok&&!ended?html`<span><i class="ln fcl"></i>Dự báo</span>`:null}`
-            :html`<span><i class="sq ren"></i>Tái tục</span><span><i class="sq new"></i>Cấp mới</span><span><i class="ln tr"></i>Bình quân ngày</span><span><i class="ln pl"></i>${REAL?'Mốc tạm/ngày':'Mục tiêu ngày'}</span>`}</p></div>
+          <p class="pz-lg">${view==='cum'?html`${REAL&&ser.t5?html`<span><i class="sq d1"></i>DTPS</span><span><i class="sq d5"></i>005 (tạm)</span>`:html`<span><i class="ln ac"></i>Lũy kế thực tế</span>`}<span><i class="ln pl"></i>${PLAN_REF?'Mốc tạm lũy kế':'Kế hoạch lũy kế'}</span>${pace.ok&&!ended?html`<span><i class="ln fcl"></i>Dự báo</span>`:null}`
+            :html`${REAL?html`<span><i class="sq d1"></i>DTPS</span><span><i class="sq d5"></i>005 (tạm)</span>`:html`<span><i class="sq ren"></i>Tái tục</span><span><i class="sq new"></i>Cấp mới</span>`}<span><i class="ln tr"></i>Bình quân ngày</span><span><i class="ln pl"></i>${PLAN_REF?'Mốc tạm/ngày':'Mục tiêu ngày'}</span>`}</p></div>
         <div class=${'pz-st '+(st||'na')} role="status">
           ${!hasP?html`<p class="pz-badge">Chưa có ${KHW()}</p>`
           :st?html`<p class="pz-badge">${PACE_T[st]}</p>
@@ -96,7 +97,7 @@ function PaceBoard({M,flt,setFlt,D,setD,onOpen,inScope,scopeName}){
             <p class="pz-l">${ended?'phí cả tháng / '+KHW():'dự báo hết tháng / '+KHW()}</p>
             <dl class="pz-kv">
               <div><dt>${ended?'Phí cả tháng':'Dự báo hết tháng'}</dt><dd>${mS(ended?pace.mtd:pace.fc)}</dd></div>
-              <div><dt>${REAL?'Mốc tạm tháng':'Kế hoạch tháng'}</dt><dd>${mS(P)}</dd></div>
+              <div><dt>${PLAN_REF?'Mốc tạm tháng':'Kế hoạch tháng'}</dt><dd>${mS(P)}</dd></div>
               <div><dt>${gap<0?'Thiếu':'Vượt'}</dt><dd class=${'num '+(gap<0?'bad':'ok')}>${mS(Math.abs(gap))}</dd></div>
               ${gap<0&&R.rem>0?html`<div><dt>Cần thêm mỗi ngày</dt><dd class="num bad">${mRate(-gap/R.rem)}</dd></div>`:null}</dl>`
           :html`<p class="pz-badge">Chưa đủ ${S.minWD} ngày làm việc</p><p class="pz-l">Lũy kế ${dD}: ${mS(pace.mtd)}</p>`}
@@ -107,7 +108,7 @@ function PaceBoard({M,flt,setFlt,D,setD,onOpen,inScope,scopeName}){
         <div class="pz-col"><h3>Nghiệp vụ</h3><${DivBars} rows=${nv} fmt=${gM} /></div>
         <div class="pz-col"><h3>Kênh bán</h3><${DivBars} rows=${ch} fmt=${gM} /></div>
       </div>`:null}
-      <div class="pz-f"><span class="pz-note">${(ended?'Thiếu, vượt so với ':'Thiếu, vượt dự báo so với ')+KHW()+' tháng'}${REAL?' · mốc tạm = bình quân 3 tháng trước, chờ kế hoạch BIC':''}</span><${DeepBtn} on=${deep} set=${setDeep} id="pz-deep" /></div>
+      <div class="pz-f"><span class="pz-note">${(ended?'Thiếu, vượt so với ':'Thiếu, vượt dự báo so với ')+KHW()+' tháng'}${PLAN_REF?' · mốc tạm = bình quân 3 tháng trước, chờ kế hoạch BIC':REAL&&isSliced(flt)?' · kế hoạch theo nghiệp vụ, kênh là ước tính chia theo cơ cấu 3 tháng trước':''}</span><${DeepBtn} on=${deep} set=${setDeep} id="pz-deep" /></div>
     </div></section>
     <div id="pz-deep" class="deepw">${deep?html`<${TrendHero} M=${M} flt=${flt} setFlt=${setFlt} D=${D} setD=${setD} onOpen=${onOpen} inScope=${inScope} scopeName=${scopeName} />`:null}</div></div>`;
 }
