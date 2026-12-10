@@ -57,7 +57,7 @@ function DeepBtn({on,set,id}){
 
 /* ---------- Chiều 1 · Tốc độ ---------- */
 function PaceBoard({M,flt,setFlt,D,setD,onOpen,inScope,scopeName}){
-  const S=M.syn,n=S.nDays;const [view,setView]=useState('day');const [deep,setDeep]=useState(false);
+  const S=M.syn,n=S.nDays;const view='day';const [deep,setDeep]=useState(false);   // chỉ biểu đồ cột theo ngày có line (theo yêu cầu anh Tuấn), không dùng đường lũy kế
   const pred=useMemo(()=>c=>matchPC(c,flt)&&inScope(M.coById.get(c.co)),[M,flt.product,flt.channel,flt.cluster,flt.company]);
   // Số thật: r = phần DTPS (màu đậm), phần còn lại là 005 (màu nhạt). Bản demo: r = tái tục.
   const ser=useMemo(()=>{const a=new Float64Array(n+1),r=new Float64Array(n+1);let t5=0;
@@ -79,7 +79,6 @@ function PaceBoard({M,flt,setFlt,D,setD,onOpen,inScope,scopeName}){
   return html`<div class="board"><section class=${'card pz'+(st?' st-'+st:'')} aria-labelledby="h-pz">
     <header class="card-h"><span class="ci" aria-hidden="true">${DI.trend}</span><h2 id="h-pz">Tốc độ ${perLabel(S.period).toLowerCase()}</h2>
       <div class="card-r asof"><${SynTag} on=${true} />
-        <span class="seg live" role="tablist" aria-label="Kiểu biểu đồ">${[['day','Theo ngày'],['cum','Lũy kế']].map(([k,l])=>html`<button type="button" key=${k} role="tab" aria-selected=${view===k?'true':'false'} onClick=${()=>setView(k)}>${l}</button>`)}</span>
         <label for="pz-d">Tại ngày</label>
         <button type="button" class="hbtn sq" onClick=${()=>setD(Math.max(1,D-1))} disabled=${D<=1} aria-label="Lùi một ngày">${I.back}</button>
         <input id="pz-d" type="range" min="1" max=${n} step="1" value=${D} onInput=${e=>setD(Number(e.target.value))} aria-valuetext=${dD}/>
