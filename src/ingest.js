@@ -202,7 +202,9 @@
     var rows = [];
     for (var t = Date.UTC(y0, 0, 1); t <= Date.UTC(y1, 11, 31); t += 864e5) {
       var d = new Date(t), ds = iso(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate()), wd = d.getUTCDay(), w = isoWeek(t), h = HOL[ds] || '';
-      rows.push([ds, ds.slice(0, 7), w[0] + '-W' + pad(w[1]), d.getUTCFullYear() + '-T' + pad(w[1]), wd === 0 || wd === 6 || h ? 0 : 1, h]);
+      // Tuần trong năm (Thứ Hai đầu tuần, tuần 1 bắt đầu từ 1/1), tối đa 52 tuần: vài ngày cuối năm gộp vào tuần 52
+      var y = d.getUTCFullYear(), j1 = new Date(Date.UTC(y, 0, 1)), doy = Math.round((t - j1.getTime()) / 864e5), tw = Math.min(52, Math.floor((doy + (j1.getUTCDay() + 6) % 7) / 7) + 1);
+      rows.push([ds, ds.slice(0, 7), w[0] + '-W' + pad(w[1]), y + '-T' + pad(tw), wd === 0 || wd === 6 || h ? 0 : 1, h]);
     }
     return { columns: ['date', 'month', 'week_iso', 'week_445', 'is_business_day', 'holiday_label'], rows: rows };
   }

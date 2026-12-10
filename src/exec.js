@@ -57,7 +57,7 @@ function DeepBtn({on,set,id}){
 
 /* ---------- Chiều 1 · Tốc độ ---------- */
 function PaceBoard({M,flt,setFlt,D,setD,onOpen,inScope,scopeName}){
-  const S=M.syn,n=S.nDays;const view='day';const [deep,setDeep]=useState(false);   // chỉ biểu đồ cột theo ngày có line (theo yêu cầu anh Tuấn), không dùng đường lũy kế
+  const S=M.syn,n=S.nDays;const [view,setView]=useState('day');const [deep,setDeep]=useState(false);const [curY,setCurY]=useState({});   // cột có line theo ngày, tuần, tháng (theo yêu cầu anh Tuấn); không dùng đường lũy kế
   const pred=useMemo(()=>c=>matchPC(c,flt)&&inScope(M.coById.get(c.co)),[M,flt.product,flt.channel,flt.cluster,flt.company]);
   // Số thật: r = phần DTPS (màu đậm), phần còn lại là 005 (màu nhạt). Bản demo: r = tái tục.
   const ser=useMemo(()=>{const a=new Float64Array(n+1),r=new Float64Array(n+1);let t5=0;
@@ -74,17 +74,27 @@ function PaceBoard({M,flt,setFlt,D,setD,onOpen,inScope,scopeName}){
     aria:(d==='co'?coLabel(M,o.k):d==='nv'?(M.prodName[o.k]||o.k):'Kênh '+o.k)+': '+(o.gap<0?'thiếu ':'vượt ')+money(Math.abs(o.gap))+' so với '+KHW()+' tháng'}));
   const co=pickEnds(rowsOf('co',R.co),5,3),nv=rowsOf('nv',R.nv).sort((a,b)=>a.v-b.v),ch=rowsOf('ch',R.ch).sort((a,b)=>a.v-b.v);
   const nBehind=R.co.filter(o=>o.gap<0).length;
+  // Theo tuần, theo tháng: dùng lại khung năm của thẻ Xu hướng
+  const yr=view==='wk'||view==='mo',X=useMemo(()=>({pred}),[pred]);
+  const ML=S.MoLast||S.Mo,lastWk=(S.wk.byM[ML-1]||[]).slice(-1)[0]||S.wk.last||52;
+  const dIso=S.Y+'-'+String(S.Mo).padStart(2,'0')+'-'+String(D).padStart(2,'0'),wkD=(S.wk.byM[S.Mo-1]||[]).find(w=>S.wk.range[w]&&S.wk.range[w][0]<=dIso&&dIso<=S.wk.range[w][1])||S.wk.last;
+  const yKey=S.Y+'|'+view,curV=curY[yKey]!=null?curY[yKey]:(view==='wk'?wkD:S.Mo),setCurV=v=>setCurY(o=>({...o,[yKey]:v}));
+  const A=view==='wk'?{v:clamp(curV,1,lastWk),set:setCurV,max:lastWk,name:'Tại tuần',lab:'Tuần '+clamp(curV,1,lastWk),u:'tuần'}
+    :view==='mo'?{v:clamp(curV,1,ML),set:setCurV,max:ML,name:'Tại tháng',lab:'Tháng '+clamp(curV,1,ML),u:'tháng'}
+    :{v:D,set:setD,max:n,name:'Tại ngày',lab:dD,u:'ngày'};
   // Màn hẹp: biểu đồ cuộn ngang, đưa ngày đang xem vào giữa khung
   const chRef=useRef(null);useEffect(()=>{const el=chRef.current;if(el&&el.scrollWidth>el.clientWidth+4)el.scrollLeft=Math.max(0,el.scrollWidth*D/n-el.clientWidth/2);},[D,n,view]);
   return html`<div class="board"><section class=${'card pz'+(st?' st-'+st:'')} aria-labelledby="h-pz">
     <header class="card-h"><span class="ci" aria-hidden="true">${DI.trend}</span><h2 id="h-pz">Tốc độ ${perLabel(S.period).toLowerCase()}</h2>
       <div class="card-r asof"><${SynTag} on=${true} />
-        <label for="pz-d">Tại ngày</label>
-        <button type="button" class="hbtn sq" onClick=${()=>setD(Math.max(1,D-1))} disabled=${D<=1} aria-label="Lùi một ngày">${I.back}</button>
-        <input id="pz-d" type="range" min="1" max=${n} step="1" value=${D} onInput=${e=>setD(Number(e.target.value))} aria-valuetext=${dD}/>
-        <button type="button" class="hbtn sq fw" onClick=${()=>setD(Math.min(n,D+1))} disabled=${D>=n} aria-label="Tiến một ngày">${I.back}</button>
-        <b class="dnow">${dD}</b></div></header>
+        <span class="seg live" role="tablist" aria-label="Kiểu xem">${[['day','Theo ngày'],['wk','Theo tuần'],['mo','Theo tháng']].map(([k,l])=>html`<button type="button" key=${k} role="tab" aria-selected=${view===k?'true':'false'} onClick=${()=>setView(k)}>${l}</button>`)}</span>
+        <label for="pz-d">${A.name}</label>
+        <button type="button" class="hbtn sq" onClick=${()=>A.set(Math.max(1,A.v-1))} disabled=${A.v<=1} aria-label=${'Lùi một '+A.u}>${I.back}</button>
+        <input id="pz-d" type="range" min="1" max=${A.max} step="1" value=${A.v} onInput=${e=>A.set(Number(e.target.value))} aria-valuetext=${A.lab}/>
+        <button type="button" class="hbtn sq fw" onClick=${()=>A.set(Math.min(A.max,A.v+1))} disabled=${A.v>=A.max} aria-label=${'Tiến một '+A.u}>${I.back}</button>
+        <b class=${'dnow'+(view!=='day'?' wide':'')}>${A.lab}</b></div></header>
     <div class="card-b">
+      ${yr?html`<${YearPane} M=${M} X=${X} mode=${view} cur=${A.v} setCur=${setCurV} scopeName=${scopeName} single=${!!(flt.company)} flt=${flt} setFlt=${setFlt} onOpen=${onOpen} />`:html`
       <div class="pz-top">
         <div class="pz-chart" ref=${chRef}><${HeroChart} M=${M} sAll=${ser.a} sRen=${ser.r} D=${D} setD=${setD} pace=${pace} view=${view} allLab=${true} />
           <p class="pz-lg">${view==='cum'?html`${REAL&&ser.t5?html`<span><i class="sq d1"></i>DTPS</span><span><i class="sq d5"></i>005 (tạm)</span>`:html`<span><i class="ln ac"></i>Lũy kế thực tế</span>`}<span><i class="ln pl"></i>${PLAN_REF?'Mốc tạm lũy kế':'Kế hoạch lũy kế'}</span>${pace.ok&&!ended?html`<span><i class="ln fcl"></i>Dự báo</span>`:null}`
@@ -106,7 +116,7 @@ function PaceBoard({M,flt,setFlt,D,setD,onOpen,inScope,scopeName}){
         <div class="pz-col"><h3>Công ty <small>${nBehind}/${R.co.length} dưới nhịp</small></h3><${DivBars} rows=${co.rows} sep=${co.sep} fmt=${gM} /></div>
         <div class="pz-col"><h3>Nghiệp vụ</h3><${DivBars} rows=${nv} fmt=${gM} /></div>
         <div class="pz-col"><h3>Kênh bán</h3><${DivBars} rows=${ch} fmt=${gM} /></div>
-      </div>`:null}
+      </div>`:null}`}
       <div class="pz-f"><span class="pz-note">${(ended?'Thiếu, vượt so với ':'Thiếu, vượt dự báo so với ')+KHW()+' tháng'}${PLAN_REF?' · mốc tạm = bình quân 3 tháng trước, chờ kế hoạch BIC':REAL&&isSliced(flt)?' · kế hoạch theo nghiệp vụ, kênh là ước tính chia theo cơ cấu 3 tháng trước':''}</span><${DeepBtn} on=${deep} set=${setDeep} id="pz-deep" /></div>
     </div></section>
     <div id="pz-deep" class="deepw">${deep?html`<${TrendHero} M=${M} flt=${flt} setFlt=${setFlt} D=${D} setD=${setD} onOpen=${onOpen} inScope=${inScope} scopeName=${scopeName} />`:null}</div></div>`;
