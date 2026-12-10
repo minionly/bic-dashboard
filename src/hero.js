@@ -3,8 +3,8 @@
    - LINE NGÀY = kế hoạch tháng ÷ số ngày làm việc của tháng.
    - BÌNH QUÂN NGÀY = phí lũy kế từ đầu tháng tới ngày đang xem ÷ số ngày làm việc đã qua.
    Kế hoạch theo kênh, theo nghiệp vụ, phần tái tục và làm mới, chuỗi theo ngày: đều GIẢ LẬP (xem buildSyn). */
-function synSeriesC(M,pred,keyFn,comp){const n=M.syn.nDays,out=new Map();const fld=comp==='renew'?'ddR':comp==='new'?'ddN':comp==='unc'?'ddU':'dd';
-  for(const c of M.syn.cells){if(!c.dd||!pred(c))continue;const k=keyFn(c);let a=out.get(k);if(!a){a=new Float64Array(n+1);out.set(k,a);}const s=c[fld];for(let d=1;d<=n;d++)a[d]+=s[d];}return out;}
+function synSeriesC(M,pred,keyFn,comp){const n=M.syn.nDays,out=new Map();const fld=comp==='renew'?'ddR':comp==='new'?'ddN':comp==='unc'?'ddU':comp==='d5'?'dd5':'dd';
+  for(const c of M.syn.cells){if(!c.dd||!pred(c))continue;const k=keyFn(c);let a=out.get(k);if(!a){a=new Float64Array(n+1);out.set(k,a);}const s=c[fld];if(!s)continue;for(let d=1;d<=n;d++)a[d]+=s[d];}return out;}
 function planBy(M,pred,keyFn){const out=new Map();for(const c of M.syn.cells){if(!pred(c))continue;const k=keyFn(c);out.set(k,(out.get(k)||0)+c.plan);}return out;}
 function sumTo(a,D){let t=0;for(let d=1;d<=D;d++)t+=a[d];return t;}
 function paceOf(M,s,P,D){const S=M.syn,N=S.wdN,el=S.wdTo(D),rem=N-el,mtd=sumTo(s,D);const ok=rem<=0||el>=(S.minWD||5);   // dự báo chỉ tính từ ngày làm việc thứ 5
@@ -131,7 +131,8 @@ function TrendHero({M:M0,flt,setFlt,D:D0,setD:setD0,onOpen,inScope,scopeName,sin
   const M=useMemo(()=>{if(!ops)return M0;const S=ops.view(per,bfE);return S===M0.syn?M0:{...M0,syn:S};},[M0,per,bfE]);
   const S=M.syn;const S0=ops?ops.view(per,false):S;const yr=view==='wk'||view==='mo';
   const X=useMemo(()=>{const pred=c=>matchPC(c,flt)&&inScope(M.coById.get(c.co));const one=cp=>[...synSeriesC(M,pred,()=>1,cp).values()][0]||new Float64Array(n+1);
-    return {pred,all:{s:one('all')},renew:{s:one('renew')},new:{s:one('new')},unc:{s:one('unc')},P:[...planBy(M,pred,()=>1).values()].reduce((a,b)=>a+b,0),cells:S.cells.filter(pred)};},[M,flt.product,flt.channel,flt.cluster,flt.company]);
+    const all=one('all'),d5=one('d5'),d1=new Float64Array(n+1);for(let d=1;d<=n;d++)d1[d]=all[d]-d5[d];
+    return {pred,all:{s:all},d1:{s:d1},renew:{s:one('renew')},new:{s:one('new')},unc:{s:one('unc')},P:[...planBy(M,pred,()=>1).values()].reduce((a,b)=>a+b,0),cells:S.cells.filter(pred)};},[M,flt.product,flt.channel,flt.cluster,flt.company]);
   const V=useMemo(()=>{
     const p=paceOf(M,X.all.s,X.P,D);const N=p.N,el=p.el,rem=p.rem;
     const mt={renew:sumTo(X.renew.s,D),new:sumTo(X.new.s,D),unc:sumTo(X.unc.s,D)};
@@ -189,25 +190,20 @@ function TrendHero({M:M0,flt,setFlt,D:D0,setD:setD0,onOpen,inScope,scopeName,sin
         <button type="button" class="hbtn sq fw" onClick=${()=>A.set(Math.min(A.max,A.v+1))} disabled=${A.v>=A.max} aria-label=${'Tiến một '+A.u}>${I.back}</button>
         <b class=${'dnow'+(yr?' wide':'')}>${A.lab}</b>`;})()}</div></header>
     <div class="card-b">
-      ${yr?html`${REAL?html`<p class="simline"><b>Số BIC</b> · kỳ ${perLabel(per).toLowerCase()}${yr?'':' · đang xem ngày '+dD+'/'+S.Y}. ${PLAN_REF?'Mốc tạm = bình quân 3 tháng trước, chưa phải kế hoạch BIC.':'Kế hoạch BIC giao theo CTTV; theo nghiệp vụ, kênh là ước tính.'} Con người ghi sổ theo kỳ.</p>`:html`<p class="simline"><b>Dữ liệu vận hành mô phỏng</b> · kỳ ${perLabel(per).toLowerCase()}${yr?'':' · đang xem ngày '+dD+'/'+S.Y}. ${S.srcMonth?'Tổng phí cả tháng khớp tệp BIC bàn giao; ngày ghi sổ là mô phỏng.':'Cả tổng tháng lẫn ngày ghi sổ của kỳ này là mô phỏng.'} Kế hoạch chi tiết theo nghiệp vụ và kênh, dự báo là mô phỏng.</p>`}
+      ${yr?html`
       <${YearPane} M=${M} X=${X} mode=${view} cur=${curV} setCur=${setCurV} scopeName=${scopeName} single=${single} flt=${flt} setFlt=${setFlt} onOpen=${onOpen} />`:html`
       <div class="hero-grid">
-        <div class="hero-chart"><${HeroChart} M=${M} sAll=${X.all.s} sRen=${X.renew.s} D=${D} setD=${setD} pace=${p} view=${view} allLab=${allLab} />
-          <p class="hread">${view==='day'?'Cách đọc tại ngày '+dD+': cột là phí ghi sổ riêng từng ngày, đường vàng là bình quân mỗi ngày làm việc tính từ '+d1+', đường đứt nét là mục tiêu/ngày làm việc.':'Cách đọc tại ngày '+dD+': đường liền là phí lũy kế từ '+d1+', đường đứt nét là kế hoạch lũy kế.'} Kéo chấm vàng hoặc bấm một ngày để xem lại.</p>
-          <p class="hlg">${view==='day'?html`<span><i class="sq ren"></i>Tái tục</span><span><i class="sq new"></i>Cấp mới và chưa phân loại</span><span><i class="ln tr"></i>Bình quân/ngày làm việc từ ${d1}</span><span><i class="ln pl"></i>Mục tiêu/ngày làm việc</span>${p.ok&&!ended?html`<span><i class="sq fc"></i>Các ngày còn lại nếu giữ nhịp (mô phỏng)</span>`:null}<span><i class="sq we"></i>Ngày nghỉ</span>
+        <div class="hero-chart"><${HeroChart} M=${M} sAll=${X.all.s} sRen=${REAL?X.d1.s:X.renew.s} D=${D} setD=${setD} pace=${p} view=${view} allLab=${allLab} />
+          <p class="hlg">${view==='day'?html`${REAL?html`<span><i class="sq d1"></i>DTPS</span><span><i class="sq d5"></i>005 (tạm)</span>`:html`<span><i class="sq ren"></i>Tái tục</span><span><i class="sq new"></i>Cấp mới và chưa phân loại</span>`}<span><i class="ln tr"></i>Bình quân ngày</span><span><i class="ln pl"></i>Mục tiêu ngày</span>${p.ok&&!ended?html`<span><i class="sq fc"></i>Dự kiến nếu giữ nhịp</span>`:null}<span><i class="sq we"></i>Ngày nghỉ</span>
             <button type="button" class="linkish labtg" aria-pressed=${allLab?'true':'false'} onClick=${()=>setAllLab(!allLab)}>${allLab?'Chỉ hiện số ngày đang xem, cao nhất, thấp nhất':'Hiện số trên mọi cột'}</button>`
             :html`<span><i class="ln tr"></i>Phí lũy kế từ ${d1}</span><span><i class="ln pl"></i>Kế hoạch lũy kế</span>${p.ok&&!ended?html`<span><i class="ln fcl"></i>Dự báo nếu giữ nhịp (mô phỏng), vùng nền nhạt là phần chưa diễn ra</span>`:null}`}</p></div>
         <div class="comps" role="group" aria-label="Số chính tại ngày đang xem">
           <div class=${'cp '+(p.diff==null?'':p.diff<0?'bad':'ok')}><span class="cp-h"><b>Bình quân ngày ${rngTo}</b></span>
             <span class="cp-v">${mRate(p.rate)}<i>/ngày làm việc</i></span>
             ${p.line?html`<span class="cp-bar" aria-hidden="true"><i class=${p.diff<0?'bad':'ok'} style=${{width:clamp(p.vsLine/1.5,0,100)+'%'}}></i><u></u></span>
-              <span class="cp-s">= ${mS(p.mtd)} ÷ ${p.el} ngày làm việc đã qua. Mục tiêu/ngày ${mRate(p.line)} = ${mS(p.P)} ÷ ${N} ngày · <b class=${'num '+(p.diff<0?'bad':'ok')}>${signM(p.diff)}/ngày</b>, bằng ${pct(p.vsLine)} mục tiêu</span>`:html`<span class="cp-s">= ${mS(p.mtd)} ÷ ${p.el} ngày làm việc đã qua</span>`}</div>
+              <span class="cp-s">Mục tiêu ${mRate(p.line)}/ngày · <b class=${'num '+(p.diff<0?'bad':'ok')}>${signM(p.diff)}/ngày</b></span>`:html`<span class="cp-s">= ${mS(p.mtd)} ÷ ${p.el} ngày làm việc đã qua</span>`}</div>
           <div class="cp"><span class="cp-h"><b>Phí riêng ngày ${dD}</b></span><span class="cp-v">${mS(p.day)}</span>
             <span class="cp-s">${S.isWD(D)?(p.line?html`<b class=${'num '+(p.day<p.line?'bad':'ok')}>${signM(p.day-p.line)}</b> so với mục tiêu/ngày ${mRate(p.line)}`:'ngày làm việc'):(S.holOf(D)||(S.dow(D)===5?'Thứ Bảy':S.dow(D)===6?'Chủ Nhật':'Ngày nghỉ'))+', không tính vào số ngày làm việc'}${V.dayEv.length?html`<br/>${V.dayEv.slice(0,2).map(e=>(e.ty==='DIEU_CHINH_AM'?'Điều chỉnh âm ':e.ty==='LO_HOC_SINH'?'Lô học sinh theo đợt ':'Bút toán ')+ops.cellLabel(e.ci)+': '+(e.v<0?MINUS:'')+mS(Math.abs(e.v))).join('; ')}${V.dayEv.length>2?' và '+(V.dayEv.length-2)+' bút toán khác; cộng điều chỉnh âm trong ngày '+MINUS+mS(Math.abs(V.dayEv.filter(e=>e.ty==='DIEU_CHINH_AM').reduce((a,e)=>a+e.v,0))):''}`:null}</span></div>
-          <div class="cp"><span class="cp-h"><b>Cơ cấu phí lũy kế ${rngTo}</b></span>
-            ${p.mtd>0?html`<span class="mixbar" role="img" aria-label=${'Tái tục '+pct(V.mt.renew/p.mtd*100)+', cấp mới '+pct(V.mt.new/p.mtd*100)+', chưa phân loại '+pct(V.mt.unc/p.mtd*100)}><i class="ren" style=${{width:clamp(V.mt.renew/p.mtd*100,0,100)+'%'}}></i><i class="new" style=${{width:clamp(V.mt.new/p.mtd*100,0,100)+'%'}}></i><i class="unc" style=${{width:clamp(V.mt.unc/p.mtd*100,0,100)+'%'}}></i></span>
-            <span class="cp-s">Tái tục <b>${mS(V.mt.renew)}</b> (${pct(V.mt.renew/p.mtd*100)}) · cấp mới <b>${mS(V.mt.new)}</b> (${pct(V.mt.new/p.mtd*100)})${Math.abs(V.mt.unc)>=1e6?html` · chưa phân loại <b>${mS(V.mt.unc)}</b>`:null}. Đây là tỷ trọng phí, không phải tỷ lệ giữ chân khách.${S.srcMonth?' Riêng Xe cơ giới của kỳ chốt tách theo tệp BIC; các nghiệp vụ khác là mô phỏng.':''}</span>`:html`<span class="cp-s">Chưa có phí dương trong kỳ.</span>`}
-            ${V.adjN?html`<span class="cp-s">Đã gồm ${V.adjN} bút toán điều chỉnh âm, tổng ${MINUS}${mS(Math.abs(V.adjV))}.</span>`:null}</div>
         </div>
       </div>
       <div class=${'hx one '+(hasP?(ended?(p.mtd>=p.P?'ok':'bad'):!p.ok?'':below?'bad':'ok'):'')}>
@@ -217,13 +213,12 @@ function TrendHero({M:M0,flt,setFlt,D:D0,setD:setD0,onOpen,inScope,scopeName,sin
           :below?html`<p class="hx-t">Giữ nhịp hiện tại, hết tháng ${S.Mo} dự báo đạt <b>${mS(p.fc)}</b>, bằng <b>${pct(p.pctFc)}</b> kế hoạch tháng: thiếu <b>${mS(p.gap)}</b>, cần tăng thêm <b>${mRate(p.add)}</b> mỗi ngày làm việc còn lại.</p>`
           :html`<p class="hx-t">Giữ nhịp hiện tại, hết tháng ${S.Mo} dự báo đạt <b>${mS(p.fc)}</b>, bằng <b>${pct(p.pctFc)}</b> kế hoạch tháng: vượt <b>${mS(-p.gap)}</b>.</p>`}
           </div></div>
-      ${REAL?html`<p class="simline"><b>Số BIC</b> · kỳ ${perLabel(per).toLowerCase()}${yr?'':' · đang xem ngày '+dD+'/'+S.Y}. ${PLAN_REF?'Mốc tạm = bình quân 3 tháng trước, chưa phải kế hoạch BIC.':'Kế hoạch BIC giao theo CTTV; theo nghiệp vụ, kênh là ước tính.'} Con người ghi sổ theo kỳ.</p>`:html`<p class="simline"><b>Dữ liệu vận hành mô phỏng</b> · kỳ ${perLabel(per).toLowerCase()}${yr?'':' · đang xem ngày '+dD+'/'+S.Y}. ${S.srcMonth?'Tổng phí cả tháng khớp tệp BIC bàn giao; ngày ghi sổ là mô phỏng.':'Cả tổng tháng lẫn ngày ghi sổ của kỳ này là mô phỏng.'} Kế hoạch chi tiết theo nghiệp vụ và kênh, dự báo là mô phỏng.</p>`}
       ${D===n&&lateT?html`<div class="latebox" role="status"><p><b>Lô về sau ngày cắt.</b> ${lateT.map(x=>ops.cellLabel(x.ci)+': '+mS(x.v)+', ghi sổ ngày '+x.d+'/'+S.Mo+', có trong dữ liệu từ '+dateVN(x.ad)).join('; ')}. ${bfE?'Đang xem số sau nạp bù: đã gồm lô này.':'Số tại '+dD+' chưa gồm lô này: cần xác nhận lô đang chờ theo nhật ký nhập.'}</p>
         <span class="seg dimseg" role="group" aria-label="Trạng thái dữ liệu cuối kỳ"><button type="button" aria-pressed=${!bf?'true':'false'} onClick=${()=>setBf(false)}>Tại ${dD}</button><button type="button" aria-pressed=${bf?'true':'false'} onClick=${()=>setBf(true)}>Sau nạp bù${ops.effDate?' '+dateVN(ops.effDate):''} · +${mS(lateSum)}</button></span></div>`:null}
       ${hasP?html`<div class="m3" role="group" aria-label="Ba chỉ tiêu về phần còn thiếu">
-        <div><span>1 · Còn phải thu để chạm kế hoạch tháng</span><b>${mS(toGo)}</b><small>= kế hoạch tháng ${mS(p.P)} − phí lũy kế đến ${dD}${rem>0&&toGo>0?' · tức '+mRate(toGo/rem)+' mỗi ngày trong '+rem+' ngày làm việc còn lại':''}</small></div>
-        <div><span>2 · Thiếu so với kế hoạch nếu giữ nhịp, cả phạm vi</span><b>${ended?mS(Math.max(0,p.P-p.mtd)):p.ok?mS(sysGap):'—'}</b><small>${ended?'kỳ đã hết: phần thiếu thực tế của cả phạm vi':p.ok?'= kế hoạch tháng − dự báo hết tháng'+(sysGap>0?' · cần tăng thêm '+mRate(sysGap/rem)+' mỗi ngày làm việc còn lại':' · dự báo đủ kế hoạch'):'chưa đủ '+S.minWD+' ngày làm việc để dự báo'}</small></div>
-        <div><span>3 · Tổng phần thiếu của các CTTV ${ended?'chưa đạt':'dự báo chưa đạt'}</span><b>${p.ok?mS(V.sumShort):'—'}</b><small>${p.ok?V.nShort+'/'+V.nCo+' CTTV · cộng phần thiếu dương của từng CTTV, không bù trừ CTTV vượt. Khác chỉ tiêu 2 khi có CTTV vượt kế hoạch.':'chưa đủ ngày làm việc để dự báo'}</small></div></div>`:null}
+        <div><span>Còn phải thu</span><b>${mS(toGo)}</b><small>${rem>0&&toGo>0?mRate(toGo/rem)+'/ngày · '+rem+' ngày còn lại':''}</small></div>
+        <div><span>Thiếu nếu giữ nhịp</span><b>${ended?mS(Math.max(0,p.P-p.mtd)):p.ok?mS(sysGap):'—'}</b></div>
+        <div><span>Phần thiếu của CTTV chưa đạt</span><b>${p.ok?mS(V.sumShort):'—'}</b><small>${p.ok?V.nShort+'/'+V.nCo+' CTTV':''}</small></div></div>`:null}
       <details class="hdefs-d"><summary>Cách tính mục tiêu ngày, bình quân ngày và dự báo</summary>
         <dl class="hdefs"><div><dt>Mục tiêu/ngày làm việc (line ngày)</dt><dd>kế hoạch tháng ÷ ${N} ngày làm việc của tháng ${S.Mo} theo lịch mô phỏng (Thứ Hai đến Thứ Sáu, trừ ngày nghỉ). Lịch làm việc thật chờ BIC xác nhận.</dd></div>
         <div><dt>Bình quân ngày</dt><dd>phí lũy kế từ ${d1} đến ngày đang xem ÷ số ngày làm việc đã qua. Chỉ tính bút toán đã có trong dữ liệu tại ngày xem, gồm cả điều chỉnh âm.</dd></div>
@@ -231,17 +226,15 @@ function TrendHero({M:M0,flt,setFlt,D:D0,setD:setD0,onOpen,inScope,scopeName,sin
 
       ${hasP&&V.drill[dimK].length?html`<div class="drill"><h3>Bình quân ngày so với mục tiêu ngày ${tabs('dt')}</h3>
         ${(()=>{const rows=V.drill[dimK],lo=rows.filter(r=>r.p.diff<0),show=more['d'+dimK]?rows:rows.slice(0,5),mx=Math.max(...rows.map(r=>Math.max(r.p.rate,r.p.line)),1);
-          return html`<p class="hsub">Kỳ ${rngTo}. ${lo.length}/${rows.length} ${dimName(dimK)} đang dưới mục tiêu ngày của chính mình${lo.length?'; thấp nhất là '+lo[0].label+' ('+signM(lo[0].p.diff)+'/ngày, bằng '+pct(lo[0].p.vsLine,0)+' mục tiêu)':''}. Mục tiêu ngày của mỗi dòng = kế hoạch tháng của dòng đó ÷ ${N} ngày làm việc.</p>
+          return html`
           <div class="dcols one"><div class="dcol">
             <p class="colh" aria-hidden="true"><span></span><span>Bình quân ngày · vạch đen = mục tiêu ngày</span><span>Chênh / ngày</span><span>% mục tiêu</span></p>
             ${show.map(r=>html`<button type="button" key=${r.k} class="dr" onClick=${r.click} aria-label=${r.label+': bình quân '+money(r.p.rate)+' mỗi ngày làm việc, mục tiêu ngày '+money(r.p.line)+', bằng '+pct(r.p.vsLine,0)+' mục tiêu'}>
               <span class="nm">${r.label}</span><span class="tk" aria-hidden="true"><i class=${r.p.diff<0?'bad':'ok'} style=${{width:clamp(r.p.rate/mx*100,0,100)+'%'}}></i><u style=${{left:clamp(r.p.line/mx*100,0,100)+'%'}}></u></span>
               <span class=${'df num '+(r.p.diff<0?'bad':'ok')}>${signM(r.p.diff)}</span><span class="pc">${pct(r.p.vsLine,0)}</span></button>`)}
-            ${rows.length>5?html`<button type="button" class="linkish" onClick=${()=>setMore({...more,['d'+dimK]:!more['d'+dimK]})}>${more['d'+dimK]?'Thu gọn':'Xem cả '+rows.length+' dòng'}</button>`:null}</div></div>
-          <p class="fine3">Xếp từ dòng hụt nhiều nhất. Bấm ${dimK==='co'?'một CTTV để mở trang công ty':'một dòng để lọc cả trang theo dòng đó'}.</p>`;})()}</div>`:null}
+            ${rows.length>5?html`<button type="button" class="linkish" onClick=${()=>setMore({...more,['d'+dimK]:!more['d'+dimK]})}>${more['d'+dimK]?'Thu gọn':'Xem cả '+rows.length+' dòng'}</button>`:null}</div></div>`;})()}</div>`:null}
 
       ${hasP&&p.ok&&V.sumShort>0?html`<div class="alloc"><h3>${ended?'Phần thiếu cuối kỳ':'Phần thiếu dự báo'} của ${V.nShort} CTTV: ${mS(V.sumShort)}${rem>0?', tức '+mRate(V.sumShort/rem)+' mỗi ngày làm việc '+rngLeft:''} ${single?null:tabs('at')}</h3>
-        <p class="hsub">Đây là chỉ tiêu 3 ở trên. Phần thiếu của từng CTTV = kế hoạch tháng − ${ended?'phí cả tháng':'dự báo hết tháng'} của chính CTTV, chia xuống các mảng nghiệp vụ × kênh đang dưới kế hoạch theo tỷ trọng phần hụt. Ba chiều cộng từ cùng một bảng nên cùng ra ${mS(V.sumShort-V.unalloc)}${V.unalloc>0?'; chưa phân bổ '+mS(V.unalloc)+' vì thiếu căn cứ':''}.</p>
         ${single?null:(()=>{const rows=V.alloc[dimK],show=more['a'+dimK]?rows:rows.slice(0,5),mx=rows.length?rows[0].a:1;
           return html`<div class="dcols one"><div class="dcol">
             <p class="colh ad" aria-hidden="true"><span></span><span>Tỷ trọng trong tổng phần thiếu</span><span>${rem>0?'Mỗi ngày làm việc còn lại':'Tỷ trọng'}</span><span>Phần thiếu</span></p>
@@ -249,8 +242,7 @@ function TrendHero({M:M0,flt,setFlt,D:D0,setD:setD0,onOpen,inScope,scopeName,sin
               return html`<button type="button" key=${id} class=${'dr ad'+(on?' on':'')} onClick=${()=>setSelA(on?null:{dim:dimK,k:id})} aria-expanded=${on?'true':'false'} aria-label=${labOf(dimK,id)+': phần thiếu '+money(r.a)+'. Bấm để xem hai chiều còn lại.'}>
                 <span class="nm">${labOf(dimK,id)}</span><span class="tk" aria-hidden="true"><i class="add" style=${{width:clamp(r.a/mx*100,2,100)+'%'}}></i></span>
                 <span class="df num">${rem>0?'+'+mRate(r.a/rem):pct(r.a/V.sumShort*100,0)}</span><span class="pc">${mS(r.a)}</span></button>`;})}
-            ${rows.length>5?html`<button type="button" class="linkish" onClick=${()=>setMore({...more,['a'+dimK]:!more['a'+dimK]})}>${more['a'+dimK]?'Thu gọn':'Xem cả '+rows.length+' dòng'}</button>`:null}</div></div>
-          <p class="fine3 hnt">Bấm một dòng để xem phần thiếu đó nằm ở đâu trong hai chiều còn lại.</p>`;})()}
+            ${rows.length>5?html`<button type="button" class="linkish" onClick=${()=>setMore({...more,['a'+dimK]:!more['a'+dimK]})}>${more['a'+dimK]?'Thu gọn':'Xem cả '+rows.length+' dòng'}</button>`:null}</div></div>`;})()}
         ${det?(()=>{const nm=det.dim==='co'?M.coById.get(det.k).name:det.dim==='nv'?bigKeyLabel(M,det.k):labOf('ch',det.k);const cellLab=x=>['co','nv','ch'].filter(d=>d!==det.dim).map(d=>labOf(d,x[d])).join(' · ');
           const tops=det.top.map(x=>({x,b:bench(x)}));
           const buildHow=()=>({asof:asofTxt,names,
@@ -268,11 +260,7 @@ function TrendHero({M:M0,flt,setFlt,D:D0,setD:setD0,onOpen,inScope,scopeName,sin
                 <p class="fine3">Tham chiếu chọn theo quy mô kế hoạch của mảng, dùng để đặt câu hỏi cho đơn vị. Chưa có dữ liệu để kết luận về cách bán hay đối tác.</p>
                 <${AiNote} label="Trợ lý AI gợi ý câu hỏi và việc cần xác minh" k=${det.dim+det.k+'|'+per+D+'|'+flt.product+flt.channel+flt.cluster+flt.company} build=${buildHow} /></div></div></div>`;})():null}</div>`
         :hasP&&p.ok?html`<div class="alloc"><h3>${single?scopeName+(ended?' đạt':' dự báo đạt'):'Mọi CTTV trong phạm vi '+(ended?'đều đạt':'đều dự báo đạt')} kế hoạch tháng${ended?'':' nếu giữ nhịp hiện tại'}.</h3></div>`:null}
-
-      ${hasP&&V.drill[single?'nv':'co'].length?html`<div class="insight"><span class="ic" aria-hidden="true">${DI.spark}</span><div><p class="t">Tóm tắt tự động <small>code tính từ các số ở trên · kỳ ${rngTo} · dữ liệu mô phỏng</small></p>
-        <p><b>Kéo xuống:</b> ${DIMS.map(([k])=>worst(k)&&worst(k).p.diff<0?dimName(k)+' '+worst(k).label+' (thấp hơn mục tiêu ngày '+mRate(Math.abs(worst(k).p.diff))+')':null).filter(Boolean).join('; ')||'không có dòng nào dưới mục tiêu ngày'}.</p>
-        <p><b>Kéo lên:</b> ${DIMS.map(([k])=>bestOf(k)&&bestOf(k).p.diff>0?dimName(k)+' '+bestOf(k).label+' (cao hơn mục tiêu ngày '+mRate(bestOf(k).p.diff)+')':null).filter(Boolean).join('; ')||'chưa có dòng nào trên mục tiêu ngày'}.</p>
-        <${AiNote} label="Trợ lý AI nhận định: căn cứ, giả thuyết, việc ưu tiên" k=${'tr|'+per+D+'|'+flt.product+flt.channel+flt.cluster+flt.company} build=${buildTrend} /></div></div>`:null}`}
+`}
     </div></section>`;
 }
 

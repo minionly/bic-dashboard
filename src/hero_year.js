@@ -46,23 +46,12 @@ function YearPane({M,X,mode,cur,setCur,scopeName,single,flt,setFlt,onOpen}){
   const dimRows=d=>{const rows=[];for(const [k,o] of Y.dims[d]){let a=0,p=0;for(let m=1;m<=mTo;m++){a+=o.a[m];p+=o.p[m];}if(!(p>0)||p<ytdP*0.002||(d==='ch'&&HIDE_CH.has(k)))continue;rows.push({k,label:labOf(d,k),a,p,diff:a-p,r:a/p*100});}return rows.sort((q,w)=>q.diff-w.diff);};
   const D3=Object.fromEntries(DCOL.map(([k])=>[k,dimRows(k)]));const dimName=k=>k==='co'?'CTTV':k==='nv'?'nghiệp vụ':'kênh bán';
   return html`
-    <dl class="hdefs"><div><dt>Tốc độ theo kế hoạch</dt><dd>${isW?'kế hoạch tuần = kế hoạch tháng chia đều cho các ngày làm việc, cộng theo số ngày làm việc của tuần; đường gãy khúc theo tháng và theo tuần có ngày nghỉ':'kế hoạch của từng tháng, cộng kế hoạch chi tiết trong phạm vi đang xem'}</dd></div>
-      <div><dt>${isW?'Bình quân tuần từ đầu tháng (đường vàng, tính lại ở mỗi đầu tháng)':'Phí từng tháng, cùng số với cột (đường vàng)'}</dt><dd>${isW?'phí từ tuần đầu của tháng đến tuần đang xem ÷ số tuần đã qua của tháng đó; so trực tiếp với tốc độ theo kế hoạch của chính tháng đó':'đường nối phí của từng tháng; so trực tiếp với kế hoạch của chính tháng đó'}</dd></div>
-      <div><dt>Dự báo cả năm</dt><dd>phí lũy kế + kế hoạch các ${u} còn lại × tỷ lệ đạt tiến độ hiện tại (phí lũy kế ÷ kế hoạch lũy kế)</dd></div></dl>
-    <div class=${'hx '+(hasP?(ahead?'ok':'bad'):'')}>
-      <div class="hx-main">${!hasP?html`<p class="hx-t">Chưa có kế hoạch cho phạm vi đang chọn nên chưa so được với tốc độ theo kế hoạch.</p>`
-        :html`<p class="hx-t">Từ đầu năm đến hết ${curLab}: phí lũy kế <b>${mS(ytd)}</b>, bằng <b>${pct(ytd/ytdP*100)}</b> kế hoạch lũy kế cùng kỳ. ${ahead?'Vượt tiến độ':'Hụt tiến độ'} <b>${mS(Math.abs(ytd-ytdP))}</b>.</p>
-          <p class="hx-s">${REAL?'Ước tính':'Mô phỏng'}: nếu ${left} ${u} còn lại giữ đúng tỷ lệ này so với kế hoạch, cả năm ${S.Y} đạt <b>${mS(fc)}</b>, bằng <b>${pct(fc/annual*100)}</b> kế hoạch năm ${mS(annual)}.${needR!=null&&fc<annual?' Để đủ kế hoạch năm: '+left+' '+u+' còn lại phải đạt '+pct(needR)+' tốc độ theo kế hoạch, tức '+mS(annual-ytd)+' trên kế hoạch '+mS(annual-ytdP)+'.':''}</p>`}
-        ${c0<last?html`<p class="hx-n">Đang xem lại tại ${curLab}. Dữ liệu có đến hết ${isW?'tuần '+last:'tháng '+last}. Kéo chấm vàng hoặc bấm vào một cột để đổi kỳ xem.</p>`:null}</div>
-      <div class="hx-figs">
-        <div><span>Phí lũy kế ${rngLab}/${S.Y}</span><b>${mS(ytd)}</b><small>${hasP?'bằng '+pct(ytd/ytdP*100)+' kế hoạch lũy kế '+mS(ytdP)+' · bằng '+pct(ytd/annual*100)+' kế hoạch năm':scopeName}</small></div>
-        <div><span>Phí riêng ${isW?'tuần '+c0:'tháng '+c0}</span><b>${mS(val(c0))}</b><small>${hasP?html`<span class=${'num '+(val(c0)<prate(c0)?'bad':'ok')}>${signM(val(c0)-prate(c0))}</span> so với tốc độ theo kế hoạch ${mS(prate(c0))}${isW?' mỗi tuần của tháng '+mOf(c0):''}`:''}</small></div>
-        ${isW?html`<div><span>Bình quân tuần của tháng ${cm} (tuần ${cw0}${ck>1?'–'+c0:''})</span><b>${mS(cAvg)}<i>/tuần</i></b><small>= phí tuần ${cw0}${ck>1?'–'+c0:''} (${mS(cAvg*ck)}) ÷ ${ck} tuần</small></div>
-          ${hasP&&cPr>0?html`<div><span>So với tốc độ theo kế hoạch tháng ${cm}</span><b class=${'num '+(cAvg<cPr?'bad':'ok')}>${signM(cAvg-cPr)}<i>/tuần</i></b><small>kế hoạch bình quân của ${ck} tuần đã qua trong tháng ${cm}: ${mS(cPr)} mỗi tuần · bình quân bằng ${pct(cAvg/cPr*100)}</small></div>`:null}`
-        :html`<div><span>Bình quân tháng từ đầu năm</span><b>${mS(rate)}<i>/tháng</i></b><small>= ${mS(ytd)} ÷ ${c0} tháng đã qua</small></div>
-          ${hasP?html`<div><span>Bình quân tháng so với kế hoạch bình quân</span><b class=${'num '+(rate<prAvg?'bad':'ok')}>${signM(rate-prAvg)}<i>/tháng</i></b><small>kế hoạch lũy kế ${mS(ytdP)} ÷ ${c0} tháng = ${mS(prAvg)} mỗi tháng</small></div>`:null}`}
-      </div>
-    </div>
+    ${hasP?html`<div class="yk">
+      <div class=${'yk-t '+(ahead?'ok':'bad')} title=${'Phí lũy kế '+rngLab+' ÷ kế hoạch lũy kế '+mS(ytdP)}><span>Lũy kế ${rngLab}</span><b>${mS(ytd)}</b><i class="yk-bar"><em style=${{width:clamp(ytd/Math.max(ytd,ytdP)*100,0,100)+'%'}}></em><u style=${{left:clamp(ytdP/Math.max(ytd,ytdP)*100,0,100)+'%'}}></u></i><small>${pct(ytd/ytdP*100)} KH lũy kế</small></div>
+      <div class=${'yk-t '+(val(c0)<prate(c0)?'bad':'ok')}><span>${U1} ${c0}</span><b>${mS(val(c0))}</b><small>KH ${mS(prate(c0))} · <span class="num">${signM(val(c0)-prate(c0))}</span></small></div>
+      <div class=${'yk-t '+(ahead?'ok':'bad')}><span>${ahead?'Vượt tiến độ':'Hụt tiến độ'}</span><b>${mS(Math.abs(ytd-ytdP))}</b><small>so KH lũy kế</small></div>
+      <div class=${'yk-t '+(fc>=annual?'ok':'bad')} title="Dự báo = phí lũy kế + kế hoạch các kỳ còn lại × tỷ lệ đạt hiện tại"><span>Dự báo năm ${S.Y}</span><b>${mS(fc)}</b><small>${pct(fc/annual*100)} KH năm ${mS(annual)}</small></div>
+    </div>`:html`<p class="hx-n">Chưa có kế hoạch cho phạm vi đang chọn.</p>`}
     <div class="hero-grid yr">
       <div class="hero-chart"><svg ref=${svg} class=${'hchart '+(isW?'ywk':'ymo')} viewBox=${'0 0 '+W+' '+H} role="img" aria-label=${'Phí từng '+u+' năm '+S.Y+' so với tốc độ theo kế hoạch. Lũy kế đến hết '+curLab+': '+money(ytd)+(hasP?', bằng '+pct(ytd/ytdP*100)+' kế hoạch lũy kế':'')}>
         <defs><pattern id="hc-h2" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#E3EFEC"/><rect width="2.5" height="6" fill="#B7D6D0"/></pattern></defs>
@@ -86,28 +75,20 @@ function YearPane({M,X,mode,cur,setCur,scopeName,single,flt,setFlt,onOpen}){
           <circle class="hit" cx=${dx} cy=${dy} r="17"/><path class="grip" d=${'M'+(dx-11)+','+dy+' l5,-4.5 v9 z M'+(dx+11)+','+dy+' l-5,-4.5 v9 z'}/><circle class="dot" cx=${dx} cy=${dy} r="6"/></g>
         <text class="ax un" x="2" y=${T-14}>${UN.t}</text>
       </svg>
-      <p class="hlg"><span><i class="sq up"></i>Phí của ${u}: đạt tốc độ theo kế hoạch (từ 100%)</span><span><i class="sq mid"></i>90–100%</span><span><i class="sq dn"></i>dưới 90%</span><span><i class="ln pl"></i>Tốc độ theo kế hoạch${isW?' (gãy khúc theo tháng)':''}</span><span><i class="ln tr"></i>${isW?'Bình quân tuần từ đầu tháng':'Phí từng tháng (đường nối)'}</span><span><i class="sq fc"></i>Các ${u} đã có số sau kỳ đang xem, nếu giữ tỷ lệ hiện tại</span>${S.srcMonth?html`<span><i class="sq srcb"></i>Viền đậm: tổng tháng khớp tệp BIC; các cột khác là mô phỏng</span>`:null}${isW?html`<button type="button" class="linkish labtg" aria-pressed=${lab?'true':'false'} onClick=${()=>setLab(!lab)}>${lab?'Chỉ hiện số tuần đang xem':'Hiện số trên mọi cột'}</button>`:null}
-        <span class="hnt"><b>Cách đọc:</b> đường vàng nằm trên đường đứt nét là tháng đó đang vượt tốc độ theo kế hoạch, nằm dưới là đang hụt. Số trên cột: phí của ${u} đó (${UN.t.split(' / ')[0]}). Kéo chấm vàng hoặc bấm vào một cột để xem lại.${isW?(REAL?' Tuần tính từ Thứ Hai, tuần 1 bắt đầu từ 1/1; đường vàng tính lại ở mỗi ranh giới tháng. Con người ghi sổ theo kỳ nên dồn vào tuần cuối tháng.':' Lịch tuần minh họa 4–4–5 theo tệp dữ liệu, không phải lịch tuần kế toán của BIC; đường vàng tính lại ở mỗi ranh giới tháng.'):' Tháng chưa có số phí để trống, chỉ có đường kế hoạch.'}</span></p></div>
+      <p class="hlg"><span><i class="sq up"></i>Đạt kế hoạch</span><span><i class="sq mid"></i>90–100%</span><span><i class="sq dn"></i>Dưới 90%</span><span><i class="ln pl"></i>Kế hoạch</span><span><i class="ln tr"></i>${isW?'Bình quân tuần':'Phí tháng'}</span><span><i class="sq fc"></i>Dự kiến</span>${S.srcMonth?html`<span><i class="sq srcb"></i>Viền đậm: tổng tháng khớp tệp BIC; các cột khác là mô phỏng</span>`:null}${isW?html`<button type="button" class="linkish labtg" aria-pressed=${lab?'true':'false'} onClick=${()=>setLab(!lab)}>${lab?'Chỉ hiện số tuần đang xem':'Hiện số trên mọi cột'}</button>`:null}</p></div>
     </div>
     <ol class="mstrip" aria-label=${'Từng tháng năm '+S.Y+': phí so với kế hoạch tháng'}>${Array.from({length:12},(_,i)=>i+1).map(m=>{const has=m<=ML,r=has&&Y.pl[m]>0?Y.mo[m]/Y.pl[m]*100:null;
       return html`<li key=${m} class=${(has&&r!=null?lv(r):'fut')+(m===mTo?' cur':'')}><span>Tháng ${m}${isW?html`<i>tuần ${WK.byM[m-1][0]}–${WK.byM[m-1][WK.byM[m-1].length-1]}</i>`:null}</span><b>${r!=null?pct(r,0):'—'}</b><small>${has?mS(Y.mo[m])+' / KH '+mS(Y.pl[m]):'Chỉ có kế hoạch · '+mS(Y.pl[m])}</small></li>`;})}</ol>
-    <p class="fine3">Dải trên: mỗi ô là một tháng, % = phí tháng ÷ kế hoạch tháng; dòng dưới là phí tháng / kế hoạch tháng. Tháng chưa tới chỉ có kế hoạch.</p>
 
-    <div class="drill"><h3>Lũy kế tháng 1–${mTo}/${S.Y} so với kế hoạch lũy kế, theo ${single?'nghiệp vụ và kênh bán':'nghiệp vụ, kênh bán và CTTV'}</h3>
-      <p class="hsub">Mỗi dòng so phí lũy kế từ đầu năm của chính nó với kế hoạch lũy kế của chính nó (cộng kế hoạch các tháng 1–${mTo}). Xếp từ dòng hụt nhiều nhất.</p>
+    <div class="drill"><h3>Lũy kế 1–${mTo}/${S.Y} so kế hoạch</h3>
       <div class="dcols">${DCOL.map(([k,t])=>{const rows=D3[k],show=more[k]?rows:rows.slice(0,5),mxr=Math.max(...rows.map(r=>Math.max(r.a,r.p)),1);
         return html`<div key=${k} class="dcol"><h4>${t}<span>${rows.filter(r=>r.diff<0).length} hụt tiến độ · ${rows.filter(r=>r.diff>=0).length} đạt hoặc vượt</span></h4>
-          <p class="colh yr" aria-hidden="true"><span></span><span>Phí lũy kế · vạch đen = kế hoạch lũy kế</span><span>Chênh lũy kế</span><span>% KH lũy kế</span></p>
+          <p class="colh yr" aria-hidden="true"><span></span><span>Phí · vạch = KH</span><span>Chênh</span><span>% KH</span></p>
           ${show.map(r=>html`<button type="button" key=${r.k} class="dr yr" onClick=${clickOf(k,r.k)} aria-label=${r.label+': phí lũy kế '+money(r.a)+', kế hoạch lũy kế '+money(r.p)+', bằng '+pct(r.r,0)}>
             <span class="nm">${r.label}</span><span class="tk" aria-hidden="true"><i class=${r.diff<0?'bad':'ok'} style=${{width:clamp(r.a/mxr*100,0,100)+'%'}}></i><u style=${{left:clamp(r.p/mxr*100,0,100)+'%'}}></u></span>
             <span class=${'df num '+(r.diff<0?'bad':'ok')}>${signM(r.diff)}</span><span class="pc">${pct(r.r,0)}</span></button>`)}
-          ${rows.length>5?html`<button type="button" class="linkish" onClick=${()=>setMore({...more,[k]:!more[k]})}>${more[k]?'Thu gọn':'Xem cả '+rows.length+' dòng'}</button>`:null}</div>`;})}</div>
-      ${(()=>{const r=D3[single?'nv':'co'][0];return r?html`<p class="fine3">Cách đọc: <b>${r.label} ${signM(r.diff)}, ${pct(r.r,0)}</b> nghĩa là phí lũy kế tháng 1–${mTo} của ${r.label} là ${mS(r.a)}, ${r.diff<0?'thấp hơn':'cao hơn'} kế hoạch lũy kế của chính nó (${mS(r.p)}) ${mS(Math.abs(r.diff))}, bằng ${pct(r.r,0)} kế hoạch lũy kế. Bấm nghiệp vụ hoặc kênh để lọc${single?'.':' cả trang; bấm CTTV để mở trang công ty.'}</p>`:null;})()}</div>
-    ${hasP?html`<div class="insight"><span class="ic" aria-hidden="true">${DI.spark}</span><div><p class="t">Trợ lý điều hành nhận định <small>tính tự động từ các số ở trên, lũy kế tháng 1–${mTo}/${S.Y}</small></p>
-      <p><b>Tiến độ năm:</b> ${scopeName} ${ahead?'đang vượt':'đang hụt'} tiến độ ${mS(Math.abs(ytd-ytdP))} so với kế hoạch lũy kế đến hết ${curLab}; giữ tỷ lệ này ở các ${u} còn lại thì cả năm đạt ${pct(fc/annual*100)} kế hoạch năm.</p>
-      <p><b>Điểm kéo xuống:</b> ${DCOL.map(([k])=>D3[k][0]&&D3[k][0].diff<0?dimName(k)+' '+D3[k][0].label+' (hụt '+mS(-D3[k][0].diff)+', đạt '+pct(D3[k][0].r,0)+' kế hoạch lũy kế)':null).filter(Boolean).join('; ')||'không có dòng nào hụt tiến độ'}.</p>
-      <p><b>Điểm kéo lên:</b> ${DCOL.map(([k])=>{const r=D3[k][D3[k].length-1];return r&&r.diff>0?dimName(k)+' '+r.label+' (vượt '+mS(r.diff)+', đạt '+pct(r.r,0)+')':null;}).filter(Boolean).join('; ')||'chưa có dòng nào vượt tiến độ'}.</p></div></div>`:null}
-    ${REAL?html`<p class="fine3">Số BIC: DTPS các tháng đã chốt, tháng ${S.Mo}/${S.Y} gồm DTPS và 005. Kế hoạch theo CTTV; theo nghiệp vụ, kênh là ước tính chia theo cơ cấu 3 tháng trước.</p>`:html`<p class="fine3"><b>Có kỳ mô phỏng.</b> ${S.srcMonth?'Tổng phí tháng '+S.Mo+'/'+S.Y+' khớp tệp BIC bàn giao. ':''}Phí các tháng khác, phí theo tuần và kế hoạch chi tiết theo nghiệp vụ, kênh là dữ liệu mô phỏng. Kế hoạch tháng ${S.Mo} của từng CTTV có nguồn riêng, chờ BIC xác nhận.</p>`}`;
+          ${rows.length>5?html`<button type="button" class="linkish" onClick=${()=>setMore({...more,[k]:!more[k]})}>${more[k]?'Thu gọn':'Xem cả '+rows.length+' dòng'}</button>`:null}</div>`;})}</div></div>
+    ${REAL?null:html`<p class="fine3"><b>Có kỳ mô phỏng.</b> Phí các tháng khác, phí theo tuần và kế hoạch chi tiết là dữ liệu mô phỏng.</p>`}`;
 }
 
 /* ---------- Phí so với kỳ trước: ba phép so, mỗi phép hai thanh có số ---------- */

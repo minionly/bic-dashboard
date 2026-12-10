@@ -117,7 +117,7 @@ function PaceBoard({M,flt,setFlt,D,setD,onOpen,inScope,scopeName}){
         <div class="pz-col"><h3>Nghiệp vụ</h3><${DivBars} rows=${nv} fmt=${gM} /></div>
         <div class="pz-col"><h3>Kênh bán</h3><${DivBars} rows=${ch} fmt=${gM} /></div>
       </div>`:null}`}
-      <div class="pz-f"><span class="pz-note">${(ended?'Thiếu, vượt so với ':'Thiếu, vượt dự báo so với ')+KHW()+' tháng'}${PLAN_REF?' · mốc tạm = bình quân 3 tháng trước, chờ kế hoạch BIC':REAL&&isSliced(flt)?' · kế hoạch theo nghiệp vụ, kênh là ước tính chia theo cơ cấu 3 tháng trước':''}</span><${DeepBtn} on=${deep} set=${setDeep} id="pz-deep" /></div>
+      <div class="pz-f"><span class="pz-note">${yr?'':(ended?'Thiếu, vượt so với ':'Thiếu, vượt dự báo so với ')+KHW()+' tháng'}${yr?'':PLAN_REF?' · mốc tạm = bình quân 3 tháng trước, chờ kế hoạch BIC':REAL&&isSliced(flt)?' · kế hoạch theo nghiệp vụ, kênh là ước tính chia theo cơ cấu 3 tháng trước':''}</span><${DeepBtn} on=${deep} set=${setDeep} id="pz-deep" /></div>
     </div></section>
     <div id="pz-deep" class="deepw">${deep?html`<${TrendHero} M=${M} flt=${flt} setFlt=${setFlt} D=${D} setD=${setD} onOpen=${onOpen} inScope=${inScope} scopeName=${scopeName} />`:null}</div></div>`;
 }

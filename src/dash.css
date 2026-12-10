@@ -970,3 +970,15 @@ button.cd-r:hover:not(:disabled){background:#fff}button.cd-r:focus-visible{outli
 .k5{display:flex;height:8px;border-radius:4px;overflow:hidden;margin:8px 0 4px;background:#e6efed}
 .k5 i{display:block;height:100%}.k5 .d1{background:#0B6E69}.k5 .d5{background:#8FD0C8}
 .lg.d1::before{background:#0B6E69}.lg.d5::before{background:#8FD0C8}
+
+/* v38 · khung tuần/tháng: ít chữ, 4 ô số */
+.yk{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:4px 0 14px}
+.yk-t{background:var(--surface-2,#f5f9f8);border-radius:12px;padding:12px 14px;border-left:4px solid #c9d8d5;display:flex;flex-direction:column;gap:2px;min-width:0}
+.yk-t.ok{border-left-color:#1E8E5A}.yk-t.bad{border-left-color:#C0392B}
+.yk-t>span{font-size:12px;font-weight:600;color:#5b6f6c;text-transform:uppercase;letter-spacing:.03em}
+.yk-t b{font-size:22px;line-height:1.2;font-variant-numeric:tabular-nums}
+.yk-t small{font-size:12.5px;color:#5b6f6c}.yk-t.bad small .num{color:#C0392B}.yk-t.ok small .num{color:#1E8E5A}
+.yk-bar{position:relative;display:block;height:6px;border-radius:3px;background:#e3ecea;margin:4px 0 2px}
+.yk-bar em{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:#1E8E5A}.yk-t.bad .yk-bar em{background:#C0392B}
+.yk-bar u{position:absolute;top:-3px;bottom:-3px;width:2px;background:#17302d;text-decoration:none}
+@media (max-width:760px){.yk{grid-template-columns:repeat(2,minmax(0,1fr))}.yk-t b{font-size:18px}}
