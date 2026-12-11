@@ -753,7 +753,7 @@ function Overview({tab,M,flt,setFlt,sort,setSort,onOpen,onBack,backLabel,onAsk,o
         ${flt.cluster?html`<nav aria-label="Vị trí"><ol class="crumbs">
           <li><button type="button" class="link" onClick=${()=>setFlt({...flt,cluster:'',company:''})}>Toàn hệ thống</button></li>
           <li>${I.chev}<span aria-current="page">${clusterLabel(flt.cluster)}</span></li></ol></nav>`:null}
-        <h1 key=${scopeName+sliceTxt}>${!withData.length?'Chưa có dòng dữ liệu phù hợp với bộ lọc':scopeR.p==null?scopeName+' · '+periodLabel(M.period):html`${flt.cluster||flt.company||sliceTxt?scopeName+sliceTxt+': phí':'Phí'} tháng ${mo}${AS_OF?' đến '+AS_OF:''} đạt <span class=${'num '+(lvlOf(scopeR.p)||'')}>${pct(scopeR.p)}</span> ${pw}`}</h1>
+        <h1 key=${scopeName+sliceTxt}>${tab==='tq'&&M.syn?scopeName+sliceTxt:!withData.length?'Chưa có dòng dữ liệu phù hợp với bộ lọc':scopeR.p==null?scopeName+' · '+periodLabel(M.period):html`${flt.cluster||flt.company||sliceTxt?scopeName+sliceTxt+': phí':'Phí'} tháng ${mo}${AS_OF?' đến '+AS_OF:''} đạt <span class=${'num '+(lvlOf(scopeR.p)||'')}>${pct(scopeR.p)}</span> ${pw}`}</h1>
       </div>
       <${ActiveChips} M=${M} flt=${flt} setFlt=${setFlt} />
       ${onBack&&backLabel?html`<button type="button" class="btn back" onClick=${onBack}>${I.back}<span>${backLabel}</span></button>`:null}
@@ -761,7 +761,7 @@ function Overview({tab,M,flt,setFlt,sort,setSort,onOpen,onBack,backLabel,onAsk,o
 
     <div class="pane" key=${tab}>
     ${tab==='tq'?html`
-    <section class="kpirow k3" aria-label="Chỉ số chính">
+    ${M.syn?html`<${OvTop} M=${M} flt=${flt} inScope=${inScope} />`:html`<section class="kpirow k3" aria-label="Chỉ số chính">
       <${Kpi} icon=${DI.coins} label=${(REAL?'Phí ':'Phí tạm tính ')+periodLabel(M.period).toLowerCase()+(AS_OF?' đến '+AS_OF:'')}>
         ${withData.length?html`<p class="kval">${tyNum(totalT??total)}<small>tỷ đồng</small></p>${REAL&&M.syn?(()=>{let t=0,f=0;for(const c of M.syn.cells){if(!matchPC(c,flt)||!inScope(M.coById.get(c.co)))continue;t+=c.act;f+=c.a5||0;}
           return f?html`<div class="k5" role="img" aria-label=${'DTPS '+moneyShort(t-f)+', 005 '+moneyShort(f)}><i class="d1" style=${{width:Math.max(0,(t-f)/t*100)+'%'}}></i><i class="d5" style=${{width:Math.max(0,f/t*100)+'%'}}></i></div>
@@ -775,9 +775,9 @@ function Overview({tab,M,flt,setFlt,sort,setSort,onOpen,onBack,backLabel,onAsk,o
           <div class="split" role="img" aria-label=${lvlN.ok+' CTTV trên '+LVL_HI+'%, '+lvlN.warn+' CTTV từ '+LVL_LO+' đến '+LVL_HI+'%, '+lvlN.bad+' CTTV dưới '+LVL_LO+'%'}>${['ok','warn','bad'].map(l=>lvlN[l]?html`<span key=${l} class=${'sg '+l} style=${{flexGrow:lvlN[l]}}><b>${lvlN[l]}</b></span>`:null)}</div>
           <p class="ks"><span class="lg ok">trên ${LVL_HI}%</span><span class="lg warn">${LVL_LO}–${LVL_HI}%</span><span class="lg bad">dưới ${LVL_LO}%</span>${isSliced(flt)?html` <${IllTag} />`:null}</p>`
           :html`<p class="kval">—</p><p class="ks">Chưa có CTTV đủ phí và kế hoạch</p>`}<//>
-    </section>
-    ${M.syn?html`<div class="boards"><${PaceBoard} M=${M} flt=${flt} setFlt=${setFlt} D=${asOf} setD=${setAsOf} onOpen=${onOpen} inScope=${inScope} scopeName=${scopeName+sliceTxt} />
-      <${GrowthBoard} M=${M} flt=${flt} setFlt=${setFlt} onOpen=${onOpen} inScope=${inScope} scopeName=${scopeName+sliceTxt} /></div>`
+    </section>`}
+    ${M.syn?html`<div class="boards"><${PaceBoard} M=${M} flt=${flt} setFlt=${setFlt} D=${asOf} setD=${setAsOf} onOpen=${onOpen} inScope=${inScope} scopeName=${scopeName+sliceTxt} /></div>
+      <${OvBottom} M=${M} flt=${flt} setFlt=${setFlt} onOpen=${onOpen} inScope=${inScope} />`
     :html`<div class="dgrid first">
       <${Card} id="h-first" cls="d8" icon=${DI.bars} title=${(clusterMode?'% so với '+pw+' theo cụm':'% so với '+pw+' · '+clusterLabel(flt.cluster))+sliceTxt}
         right=${html`<${SrcTag} on=${true} /><button type="button" class="hbtn" onClick=${()=>goTab('cum')}>Theo cụm${I.chev}</button>`}>
