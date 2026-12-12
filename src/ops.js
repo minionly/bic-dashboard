@@ -63,7 +63,7 @@ function buildOps(M){
     return [...m.values()].map(o=>({...o,rate:o.el>0?o.on/o.el*100:null,kept:o.el>0?(o.on+o.late)/o.el*100:null,done:!effM||o.thru<effM}));}
   const events=op.ingestion_events?op.ingestion_events.rows.map(r=>Object.fromEntries(op.ingestion_events.columns.map((c,i)=>[c,r[i]]))):[];
   const table=n=>op[n]?op[n].rows.map(r=>Object.fromEntries(op[n].columns.map((c,i)=>[c,r[i]]))):[];
-  const API={op,meta,months,mIdx,Y0,cells,hist,dataMonths:months.slice(0,lastM+1),daysIn,view,claims,cohorts,events,table,sysPlan,coPlan:p=>coPlan[mIdx.get(p)],effDate:op.effective_demo_as_of||'',cellLabel:i=>{const c=cells[i];return (M.coById.get(c.co)||{name:c.co}).name+' · '+(M.prodName[c.p]||c.p)+(c.sg?' · '+c.sg:'')+' · kênh '+c.ch;}};
+  const API={op,meta,months,mIdx,Y0,cells,hist,cellPlan:pl,dataMonths:months.slice(0,lastM+1),daysIn,view,claims,cohorts,events,table,sysPlan,coPlan:p=>coPlan[mIdx.get(p)],effDate:op.effective_demo_as_of||'',cellLabel:i=>{const c=cells[i];return (M.coById.get(c.co)||{name:c.co}).name+' · '+(M.prodName[c.p]||c.p)+(c.sg?' · '+c.sg:'')+' · kênh '+c.ch;}};
   return API;
 }
 const perLabel=p=>{const [y,m]=String(p).split('-');return 'Tháng '+Number(m)+'/'+y;};

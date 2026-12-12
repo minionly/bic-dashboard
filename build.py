@@ -46,6 +46,9 @@ def page():
     s = s.replace('/*__FONT_FACE__*/', font_face(), 1)
     s = s.replace('/*__ASST_CSS__*/', css, 1)
     s = s.replace('/*__ANALYTICS_JS__*/', ana, 1)
+    vend = rd(SRC, 'vendor/voronoi.min.js')
+    assert '</script' not in vend
+    s = s.replace('<script src="https://cdn.jsdelivr.net/npm/htm@3.1.1/dist/htm.umd.js"></script>', '<script src="https://cdn.jsdelivr.net/npm/htm@3.1.1/dist/htm.umd.js"></script>\n<script>' + vend + '</script>', 1)
     s = s.replace('/*__ASST_JS__*/', asst, 1)
     return s
 
