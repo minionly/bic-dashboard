@@ -17,7 +17,7 @@ const ovKh=()=>PLAN_REF?'mốc':'KH';
 
 /* Cộng dồn theo 4 chiều (cụm, CTTV, nghiệp vụ, kênh) và toàn phạm vi */
 function ovAgg(M,pred){
-  const S=M.syn,O=M.ops,F=ovFrac(),Mo=S.Mo,mi=O.mIdx.get(S.period);
+  const S=M.syn,O=M.ops,F=S.asOfDefault<S.nDays?ovFrac():1,Mo=S.Mo,mi=O.mIdx.get(S.period);   // tháng đã trọn: kế hoạch tính đủ tháng
   const z=()=>({a:0,a5:0,pm:0,pmF:0,ly:0,ytd:0,pY:0,pYr:0,lyY:0});
   const add=(g,o)=>{for(const k in o)if(k!=='k')g[k]+=o[k];};
   const T=z(),dims={cl:new Map(),co:new Map(),p:new Map(),ch:new Map()},seen=new Set();
@@ -555,7 +555,21 @@ function OvTrend({M,flt,inScope}){
 function OvTop({M,flt,inScope}){
   const pred=useMemo(()=>c=>matchPC(c,flt)&&inScope(M.coById.get(c.co)),[M,flt.product,flt.channel,flt.cluster,flt.company]);
   const A=useMemo(()=>ovAgg(M,pred),[M,pred]);
-  return html`<${OvKpis} M=${M} A=${A} /><${OvGap} M=${M} A=${A} />`;
+  return html`<${OvPer} M=${M} pred=${pred} A0=${A} lab="6 ô chỉ số, khoảng cách kế hoạch">${(M2,A2)=>html`<${OvKpis} M=${M2} A=${A2} /><${OvGap} M=${M2} A=${A2} />`}<//>`;
+}
+/* v68 · Kỳ xem: một ô chọn tháng chung cho cả trang (PerBar) và một ô riêng trên từng biểu đồ (OvPer). Dữ liệu có từ tháng nào thì chọn được từ tháng đó. */
+const ovPerLab=m=>m?'Tháng '+Number(m.slice(5,7))+'/'+m.slice(0,4):'';
+function PerBar({M,per,setPer}){const ops=M.ops;if(!ops||!M.syn)return null;const ms=ops.dataMonths||[];if(ms.length<2)return null;
+  return html`<div class="kk-gper" role="group" aria-label="Kỳ xem chung"><label><span>Kỳ xem cho cả trang</span>
+    <select value=${per} onChange=${e=>setPer(e.target.value===M.syn.period?'':e.target.value)}>${ms.slice().reverse().map(m=>html`<option key=${m} value=${m}>${ovPerLab(m)}${m===M.syn.period?' (mặc định)':''}</option>`)}</select></label>
+    <span class="kk-gper-n">Từng biểu đồ có ô Kỳ xem riêng nếu muốn xem tháng khác.</span></div>`;}
+function OvPer({M,pred,A0,lab,children}){
+  const ops=M.ops,base=M.syn?M.syn.period:'';const [p,setP]=useState('');const own=!!p&&p!==base;
+  const M2=useMemo(()=>{if(!own||!ops)return M;const S=ops.view(p,false);return S?{...M,syn:S}:M;},[M,p]);
+  const A=useMemo(()=>own&&pred&&M2.syn?ovAgg(M2,pred):A0,[M2,pred,A0]);
+  const ms=ops?ops.dataMonths||[]:[];
+  return html`<div class=${'kk-perw'+(own?' own':'')}>${ms.length>1?html`<div class="kk-perbar"><label><span>Kỳ xem${lab?' · '+lab:''}</span>
+      <select value=${own?p:''} onChange=${e=>setP(e.target.value)}><option value="">Theo kỳ chung (${ovPerLab(base)})</option>${ms.slice().reverse().map(m=>html`<option key=${m} value=${m}>${ovPerLab(m)}</option>`)}</select></label></div>`:null}${children(M2,A)}</div>`;
 }
 /* v66 · Tầng CTTV: cùng bộ thẻ Tổng quan cho một CTTV (mặc định CTTV doanh thu lớn nhất trong phạm vi), chi tiết theo sản phẩm. */
 function OvCoLevel({M,flt,setFlt,ct,onOpen,asOf,setAsOf,sliceTxt}){
@@ -575,12 +589,13 @@ function OvBottom({M,flt,setFlt,onOpen,inScope,lvl}){
   const dim0=lvl==='cl'?'co':lvl==='co'?'p':'cl';
   const pred=useMemo(()=>c=>matchPC(c,flt)&&inScope(M.coById.get(c.co)),[M,flt.product,flt.channel,flt.cluster,flt.company]);
   const A=useMemo(()=>ovAgg(M,pred),[M,pred]);
-  return html`${lvl==='co'?null:html`<${OvHeat} M=${M} A=${A} pred=${pred} onOpen=${onOpen} />`}
-    <${OvTerrain} M=${M} flt=${flt} inScope=${inScope} />
-    <div class="ov-row"><${OvShare} M=${M} A=${A} flt=${flt} setFlt=${setFlt} />${ovKUI()?html`<${OvMetric} M=${M} flt=${flt} inScope=${inScope} />`:html`<${OvTrend} M=${M} flt=${flt} inScope=${inScope} />`}</div>
-    ${ovKUI()?html`<${OvTrendK} M=${M} flt=${flt} inScope=${inScope} />`:null}
-    <${OvCompletion} M=${M} A=${A} flt=${flt} setFlt=${setFlt} onOpen=${onOpen} dim0=${dim0} key=${'c'+dim0} />
-    <${OvGrowth} M=${M} A=${A} flt=${flt} setFlt=${setFlt} onOpen=${onOpen} dim0=${dim0} key=${'g'+dim0} />`;
+  const P=(lab,f)=>html`<${OvPer} M=${M} pred=${pred} A0=${A} lab=${lab}>${f}<//>`;
+  return html`${lvl==='co'?null:P('bản đồ nhiệt',(M2,A2)=>html`<${OvHeat} M=${M2} A=${A2} pred=${pred} onOpen=${onOpen} />`)}
+    ${P('nhịp doanh thu 12 tháng',M2=>html`<${OvTerrain} M=${M2} flt=${flt} inScope=${inScope} />`)}
+    <div class="ov-row">${P('tỷ trọng',(M2,A2)=>html`<${OvShare} M=${M2} A=${A2} flt=${flt} setFlt=${setFlt} />`)}${P('doanh thu theo ngày',M2=>ovKUI()?html`<${OvMetric} M=${M2} flt=${flt} inScope=${inScope} />`:html`<${OvTrend} M=${M2} flt=${flt} inScope=${inScope} />`)}</div>
+    ${ovKUI()?P('xu hướng 3 năm',M2=>html`<${OvTrendK} M=${M2} flt=${flt} inScope=${inScope} />`):null}
+    ${P('hoàn thành KH',(M2,A2)=>html`<${OvCompletion} M=${M2} A=${A2} flt=${flt} setFlt=${setFlt} onOpen=${onOpen} dim0=${dim0} key=${'c'+dim0} />`)}
+    ${P('tăng trưởng',(M2,A2)=>html`<${OvGrowth} M=${M2} A=${A2} flt=${flt} setFlt=${setFlt} onOpen=${onOpen} dim0=${dim0} key=${'g'+dim0} />`)}`;
 }
 
 /* ---------- Khoảng cách kế hoạch: tháng đang chạy và cả năm ----------
