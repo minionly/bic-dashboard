@@ -495,7 +495,8 @@ const TABS=[['tq','Tổng quan','home'],['cum','Theo cụm','hex'],['ct','Theo C
 function App({M:M0,onReplaceData}){
   // Chế độ dữ liệu: 'src' = chỉ số có nguồn (mặc định mỗi lần mở); 'sim' = kịch bản mô phỏng (thêm lớp số giả lập).
   const [mode,setMode]=useState('sim');
-  const M=useMemo(()=>mode==='sim'&&M0.syn?M0:{...M0,syn:null},[M0,mode]);
+  const [per,setPer]=useState('');   // v68 · kỳ xem chung cho cả trang ('' = kỳ mặc định của dữ liệu)
+  const M=useMemo(()=>{const B=mode==='sim'&&M0.syn?M0:{...M0,syn:null};if(!per||!B.syn||!M0.ops||per===B.syn.period)return B;const S=M0.ops.view(per,false);return S?{...B,syn:S}:B;},[M0,mode,per]);
   const init=useMemo(()=>parseHash(M0),[M0]);
   const [flt,setFltRaw]=useState(()=>({...EMPTY_FLT,cluster:init.name==='overview'?init.cluster:''}));
   const [sort,setSort]=useState({by:'value',dir:'desc'});
@@ -568,10 +569,11 @@ function App({M:M0,onReplaceData}){
       <button type="button" class="btn ai" ref=${asstBtn} onClick=${()=>setAsstOpen(o=>!o)} aria-expanded=${asstOpen?'true':'false'}><span class="ni" aria-hidden="true">${DI.spark}</span><span>Trợ lý</span></button>
     </header>
     <${ModeBar} M=${M0} mode=${mode} setMode=${setMode} />
+    <${PerBar} M=${M0} per=${M.syn?M.syn.period:''} setPer=${setPer} />
     ${isCo?null:html`<${Slicers} M=${M} flt=${flt} setFlt=${setFlt} />`}
     ${isCo
-      ?html`<${CompanyView} M=${M} id=${view.id} dflt=${dflt} setDflt=${setDflt} onBack=${goBack} backLabel=${backLabel} onNav=${navigate} onOpen=${id=>navigate('#cong-ty-'+id)} onAnalyze=${analyze} />`
-      :html`<${Overview} tab=${tab} M=${M} flt=${flt} setFlt=${setFlt} sort=${sort} setSort=${setSort} onOpen=${openCompany} onBack=${flt.cluster?goBack:null} backLabel=${backLabel} onAsk=${ask} onAsstTab=${asstTab} goTab=${goTab} ctxCo=${ctxCo} setMode=${setMode} />`}
+      ?html`<${CompanyView} key=${'cv'+(M.syn?M.syn.period:'')} M=${M} id=${view.id} dflt=${dflt} setDflt=${setDflt} onBack=${goBack} backLabel=${backLabel} onNav=${navigate} onOpen=${id=>navigate('#cong-ty-'+id)} onAnalyze=${analyze} />`
+      :html`<${Overview} key=${'ov'+(M.syn?M.syn.period:'')} tab=${tab} M=${M} flt=${flt} setFlt=${setFlt} sort=${sort} setSort=${setSort} onOpen=${openCompany} onBack=${flt.cluster?goBack:null} backLabel=${backLabel} onAsk=${ask} onAsstTab=${asstTab} goTab=${goTab} ctxCo=${ctxCo} setMode=${setMode} />`}
     <p class="foot">${REAL?'Dựng trên tệp DTPS, 005 và bảng phân khai kế hoạch của BIC. Một số quy tắc tính đang chờ BIC xác nhận (mục Cách tính). Không phải hệ thống chính thức của BIC.':'Bản demo nội bộ, dựng trên dữ liệu tổng hợp BIC cung cấp cho '+periodLabel(M.period)+'. Phí theo quy ước demo, chưa phải doanh thu chính thức. Không phải hệ thống chính thức của BIC.'}</p>
     </div>
     <${Assistant} E=${E} ctx=${ctx} open=${asstOpen} onClose=${()=>{setAsstOpen(false);requestAnimationFrame(()=>asstBtn.current&&asstBtn.current.focus());}} wide=${asstWide} setWide=${setAsstWide} req=${asstReq} />
@@ -1524,6 +1526,18 @@ body.asst-open .btn.ai[aria-expanded]{opacity:0;pointer-events:none;transform:sc
 .kk-pick label{font-size:15px;font-weight:600;color:#2E3D3A}
 .kk-pick select{min-height:40px;margin-left:8px;padding:0 12px;border-radius:10px;border:1px solid #0D746E;font-size:15px;color:#13201E;background:#F1F6F5}
 .kk-lvl-s{font-weight:500;color:#2E3D3A}
+.kk-gper{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin:10px 0 4px;padding:10px 16px;border-radius:16px;background:#E3EFED;border:1px solid #BFDFD9}
+.kk-gper label,.kk-perbar label{display:inline-flex;align-items:center;gap:10px;font-size:15px;font-weight:700;color:#0A3D39}
+.kk-gper select,.kk-perbar select{min-height:38px;padding:0 12px;border-radius:10px;border:1px solid #0D746E;font-size:15px;font-weight:600;color:#13201E;background:#F1F6F5;cursor:pointer}
+.kk-gper-n{font-size:14px;color:#2E3D3A}
+.kk-perw{margin-top:var(--gap);display:flex;flex-direction:column;min-width:0}
+.kk-perw>.ov-card,.kk-perw>.card,.kk-perw>section{margin-top:6px}
+.ov-row>.kk-perw{margin-top:0}
+.kk-perbar{display:flex;justify-content:flex-end}
+.kk-perbar label{font-size:14px;font-weight:600;color:#2E3D3A}
+.kk-perbar select{min-height:34px;font-size:14px}
+.kk-perw.own .kk-perbar select{background:#0D746E;color:#fff}
+.kk-perw.own>.ov-card,.kk-perw.own>section{box-shadow:0 0 0 2px #0D746E}
 </style>
 <script id="kk-fs">/* v53 · Chữ và số to hơn trên toàn trang (Nguyen 12/12: "lí nhí rất khó chịu").
    Nâng mọi cỡ chữ khai báo trong CSS: dưới 16px nhân 1.18, 16–30px nhân 1.08, lớn hơn giữ nguyên. Áp cả cho style nạp sau. */

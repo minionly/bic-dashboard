@@ -127,7 +127,7 @@ function HeroChart({M,sAll,sRen,D,setD,pace,view,allLab}){
 }
 
 function TrendHero({M:M0,flt,setFlt,D:D0,setD:setD0,onOpen,inScope,scopeName,single}){
-  const ops=M0.ops;const [per,setPer]=useState(M0.period);const [bf,setBf]=useState(false);const [dLoc,setDLoc]=useState({});
+  const ops=M0.ops;const [per,setPer]=useState(M0.syn?M0.syn.period:M0.period);const [bf,setBf]=useState(false);const [dLoc,setDLoc]=useState({});
   const [view,setView]=useState('day');const [dim,setDim]=useState(single?'nv':'co');const [selA,setSelA]=useState(null);const [more,setMore]=useState({});const [allLab,setAllLab]=useState(true);const [curY,setCurY]=useState({});
   const isDef=per===M0.period;const n=ops?ops.daysIn(per):M0.syn.nDays;
   const D=clamp(isDef?D0:(dLoc[per]||n),1,n);const setD=d=>{if(isDef)setD0(d);else setDLoc(o=>({...o,[per]:d}));};
