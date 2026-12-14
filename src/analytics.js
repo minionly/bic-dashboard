@@ -338,9 +338,9 @@ function HeatmapPanel({M,flt,setFlt,onOpen,compact}){
   const [ck,setCk]=useState('plan_m');const [hot,setHot]=useState(null);const d3ok=useD3();
   const canCrit=!compact&&!!M.syn&&!!M.ops;const ckE=canCrit?ck:'plan_m';   // tab Tổng quan (compact) và chế độ chỉ số có nguồn luôn tô theo % kế hoạch tháng
   const base=HM_CRIT.find(c=>c.k===ckE);
-  const cd=useMemo(()=>ckE==='plan_m'?null:critDataOps(M,ckE,{product:flt.product,channel:flt.channel}),[M,ckE,flt.product,flt.channel]);
+  const cd=useMemo(()=>ckE==='plan_m'?null:critDataOps(M,ckE,{product:flt.product,channel:flt.channel}),[M,ckE,flt.product,flt.channel,flt.mk]);
   const crit=cd?{...base,have:true,syn:true,low:base.k==='loss',lvl:cd.lvl,fmt:cd.fmt,leg:cd.leg,unit:cd.unit}:{...base,lvl:lvlOf,fmt:pct,leg:['trên '+LVL_HI+'% kế hoạch tháng',LVL_LO+'–'+LVL_HI+'%','dưới '+LVL_LO+'%']};
-  const ct=useMemo(()=>companyTotals(M,{product:flt.product,channel:flt.channel}),[M,flt.product,flt.channel]);
+  const ct=useMemo(()=>companyTotals(M,{product:flt.product,channel:flt.channel}),[M,flt.product,flt.channel,flt.mk]);
   let vals=new Map();if(cd)vals=cd.vals;else for(const c of M.companies){const p=rateOf(M,ct,c.id);if(p!=null)vals.set(c.id,p);}
   const cls=flt.cluster?[flt.cluster]:M.clusterIds;
   const clv=new Map(cls.map(id=>{const ids=M.companies.filter(c=>c.cl===id).map(c=>c.id);return [id,cd?cd.agg(ids):rateAgg(M,ct,ids).p];}));

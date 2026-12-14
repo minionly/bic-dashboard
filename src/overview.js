@@ -19,14 +19,14 @@ const ovKh=()=>PLAN_REF?'mốc':'KH';
 /* Cộng dồn theo 4 chiều (cụm, CTTV, nghiệp vụ, kênh) và toàn phạm vi */
 function ovAgg(M,pred){
   const S=M.syn,O=M.ops,F=S.asOfDefault<S.nDays?ovFrac():1,Mo=S.Mo,mi=O.mIdx.get(S.period);   // tháng đã trọn: kế hoạch tính đủ tháng
-  const z=()=>({a:0,a5:0,pm:0,pmF:0,ly:0,ytd:0,pY:0,pYr:0,lyY:0});
+  const z=()=>({a:0,a5:0,pm:0,pmF:0,ly:0,ytd:0,pY:0,pYs:0,pYr:0,lyY:0});   // pY: KH lũy kế 1/1 đến hết tháng đang xem (anh Vũ 14/12); pYs: tới ngày đang xem, chỉ dùng làm vạch tiến độ
   const add=(g,o)=>{for(const k in o)if(k!=='k')g[k]+=o[k];};
   const T=z(),dims={cl:new Map(),co:new Map(),p:new Map(),ch:new Map()},seen=new Set();
   for(const c of S.cells){if(!pred(c))continue;
     const h=O.hist.get(c.k),at=i=>h&&i>=0&&!isNaN(h[i])?h[i]:0,o=z();
     o.a=c.act;o.a5=c.a5||0;o.pmF=c.plan;o.pm=c.plan*F;o.ly=at(mi-12)*F;
     for(let k=1;k<=12;k++){o.pYr+=(c.planY&&c.planY[k])||0;if(k<Mo){o.ytd+=(c.actY&&c.actY[k])||0;o.pY+=(c.planY&&c.planY[k])||0;o.lyY+=at(mi-12-(Mo-k));}}
-    o.ytd+=o.a;o.pY+=o.pm;o.lyY+=o.ly;
+    o.pYs=o.pY+o.pm;o.ytd+=o.a;o.pY+=o.pmF;o.lyY+=o.ly;
     add(T,o);
     const cl=(M.coById.get(c.co)||{}).cl||'';
     for(const [d,k] of [['cl',cl],['co',c.co],['p',c.p],['ch',c.ch]]){if(d==='cl'&&!k)continue;let g=dims[d].get(k);if(!g){g=z();g.k=k;dims[d].set(k,g);}add(g,o);}
@@ -34,7 +34,7 @@ function ovAgg(M,pred){
   }
   // Ô không có phát sinh hay kế hoạch trong tháng này vẫn có lũy kế, cùng kỳ và kế hoạch các tháng khác: cộng từ lịch sử
   if(O.cells)O.cells.forEach((c,i)=>{if(seen.has(c.k)||!pred(c))return;const h=O.hist.get(c.k),pl=O.cellPlan&&O.cellPlan[i],at=(a,j)=>a&&j>=0&&!isNaN(a[j])?a[j]:0,o=z();
-    o.ly=at(h,mi-12)*F;for(let k=1;k<=12;k++){const j=mi-(Mo-k);o.pYr+=at(pl,j);if(k<Mo){o.ytd+=at(h,j);o.pY+=at(pl,j);o.lyY+=at(h,j-12);}}o.lyY+=o.ly;
+    o.ly=at(h,mi-12)*F;for(let k=1;k<=12;k++){const j=mi-(Mo-k);o.pYr+=at(pl,j);if(k<Mo){o.ytd+=at(h,j);o.pY+=at(pl,j);o.lyY+=at(h,j-12);}}o.pYs=o.pY;o.lyY+=o.ly;
     if(!(o.ytd||o.lyY||o.pYr))return;add(T,o);const cl=(M.coById.get(c.co)||{}).cl||'';
     for(const [d,k] of [['cl',cl],['co',c.co],['p',c.p],['ch',c.ch]]){if(d==='cl'&&!k)continue;let g=dims[d].get(k);if(!g){g=z();g.k=k;dims[d].set(k,g);}add(g,o);}});
   return {T,dims};
@@ -108,7 +108,7 @@ function OvIns({children}){
 /* ---------- 6 ô chỉ số ---------- */
 function OvKpis({M,A}){
   const S=M.syn,T=A.T,Mo=S.Mo,Y=S.Y,kh=ovKh(),part=AS_OF?' đến '+AS_OF:'';
-  const gM=ovG(T.a,T.ly),gY=ovG(T.ytd,T.lyY),rM=ovR(T.a,T.pm),rY=ovR(T.ytd,T.pY),rA=ovR(T.ytd,T.pYr);
+  const gM=ovG(T.a,T.ly),gY=ovG(T.ytd,T.lyY),rM=ovR(T.a,T.pmF),rY=ovR(T.ytd,T.pY),rA=ovR(T.ytd,T.pYr);
   const cos=[...A.dims.co.values()].filter(g=>g.pY>0&&(M.coById.get(g.k)||{}).cl).map(g=>({k:g.k,r:g.ytd/g.pY*100}));
   const b1=cos.filter(c=>c.r>=100),b2=cos.filter(c=>c.r>=80&&c.r<100),b3=cos.filter(c=>c.r<80).sort((a,b)=>a.r-b.r);
   const lv=r=>r==null?'':r>=100?'ok':r>=90?'warn':'bad';
@@ -124,9 +124,9 @@ function OvKpis({M,A}){
     ${tile('', 'Lũy kế năm '+Y+part, mS(T.ytd), chip(gY),
       ()=>({t:'Lũy kế từ 1/1'+part,rows:[['Thực hiện',mS(T.ytd)],['Cùng kỳ lũy kế',mS(T.lyY)],['Chênh lệch',(T.ytd>=T.lyY?'+':MINUS)+mS(Math.abs(T.ytd-T.lyY)),T.ytd>=T.lyY?'up':'dn']]}))}
     ${tile(lv(rM),'Hoàn thành '+kh+' tháng '+Mo, rM==null?'—':pct(rM), bar(rM),
-      ()=>({t:'Kế hoạch tháng '+Mo+part,rows:[['Thực hiện',mS(T.a)],[kh+(AS_OF?' đến '+AS_OF:' tháng'),mS(T.pm)],gapRow(T.a,T.pm),[kh+' cả tháng',mS(T.pmF)]],note:AS_OF?kh+' tháng chia theo số ngày làm việc đã qua.':null}))}
+      ()=>({t:'Kế hoạch tháng '+Mo+'/'+Y,rows:[['Thực hiện'+part,mS(T.a)],[kh+' cả tháng '+Mo,mS(T.pmF)],gapRow(T.a,T.pmF)],note:kh+' tháng là kế hoạch cả tháng theo phân giao đầu năm.'}))}
     ${tile(lv(rY),'Hoàn thành '+kh+' lũy kế', rY==null?'—':pct(rY), bar(rY),
-      ()=>({t:'Kế hoạch lũy kế'+part,rows:[['Thực hiện',mS(T.ytd)],[kh+' lũy kế',mS(T.pY)],gapRow(T.ytd,T.pY)]}))}
+      ()=>({t:'Kế hoạch lũy kế 1/1 – hết tháng '+Mo,rows:[['Thực hiện'+part,mS(T.ytd)],[kh+' lũy kế đến hết tháng '+Mo,mS(T.pY)],gapRow(T.ytd,T.pY)],note:kh+' lũy kế = tổng '+kh+' từ tháng 1 đến hết tháng '+Mo+'.'}))}
     ${tile(lv(rA),'Hoàn thành '+kh+' năm '+Y, rA==null?'—':pct(rA), bar(rA),
       ()=>({t:'Kế hoạch năm '+Y,rows:[['Thực hiện',mS(T.ytd)],[kh+' năm',mS(T.pYr)],['Còn phải làm',mS(Math.max(0,T.pYr-T.ytd)),'dn']]}))}
     ${tile('ov-k-co','CTTV đạt '+kh+' lũy kế', html`${b1.length}<small> / ${cos.length}</small>`,
@@ -258,9 +258,9 @@ function OvBars({rows,refV,refLab,fmt,col,onPick,kind}){
   }
   let hi=Math.max(0,...vals),lo=Math.min(0,...vals);if(kind==='pct')lo=0;
   const pad=(hi-lo)*0.14||10;hi+=pad;if(lo<0)lo-=pad*0.6;
-  const rot=n*64>cw,slot=Math.max(rot?26:40,(cw-40)/n),W=Math.max(cw,Math.round(slot*n+40)),bw=Math.min(56,slot*0.62),H=rot?310:256,top=34,bot=rot?92:28,ih=H-top-bot;
-  const y=v=>top+(hi-v)/(hi-lo)*ih,x=i=>28+i*((W-40)/n)+((W-40)/n-bw)/2;
-  return html`<div class="ov-bars" ref=${ref}><svg viewBox=${'0 0 '+W+' '+H} width=${W} height=${H} role="img" aria-label=${refLab}>
+  const rot=n*64>cw,L=rot?64:28,R=12,slot=Math.max(rot?26:40,(cw-L-R)/n),W=Math.max(cw,Math.round(slot*n+L+R)),bw=Math.min(56,slot*0.62),H=rot?310:256,top=34,bot=rot?92:28,ih=H-top-bot;
+  const y=v=>top+(hi-v)/(hi-lo)*ih,x=i=>L+i*((W-L-R)/n)+((W-L-R)/n-bw)/2;   // nhãn xoay: chừa lề trái để tên cột đầu không bị cắt
+  return html`<div class="ov-bars" ref=${ref}><svg viewBox=${'0 0 '+W+' '+H} width=${W} height=${H} role="img" aria-label=${refLab} class=${n>12?'kk-dense':''}>
     ${[0,1,2,3,4].map(k=>html`<line key=${'g'+k} x1="20" x2=${W-8} y1=${top+ih*k/4} y2=${top+ih*k/4} class="kk-grid"/>`)}<line x1="20" x2=${W-8} y1=${y(0)} y2=${y(0)} class="ov-ax"/>
     ${rows.map((r,i)=>{const y0=y(0),yv=y(r.v),h=Math.abs(yv-y0);return html`<g key=${r.k} class="ov-bar" onClick=${()=>onPick&&onPick(r.k)} role="button" tabIndex="0" aria-label=${r.label+': '+fmt(r.v)} ...${tp(r)}>
       <rect x=${x(i)-(slot-bw)/2} y=${top} width=${slot} height=${ih+bot} fill="transparent"/>
@@ -467,7 +467,7 @@ function ovDaily(M,pred,prod){
 }
 function OvTrend({M,flt,inScope}){
   const S=M.syn,O=M.ops,[g,setG]=useState('mo'),[md,setMd]=useState('yoy'),[pr,setPr]=useState(''),[hot,setHot]=useState(null);
-  const pred=useMemo(()=>c=>matchPC(c,flt)&&inScope(M.coById.get(c.co)),[M,flt.product,flt.channel,flt.cluster,flt.company]);
+  const pred=useMemo(()=>c=>matchPC(c,flt)&&inScope(M.coById.get(c.co)),[M,flt.product,flt.channel,flt.cluster,flt.company,flt.mk]);
   const Ys=[S.Y-2,S.Y-1,S.Y],day=864e5;
   const daily=useMemo(()=>g==='mo'?null:ovDaily(M,pred,pr),[M,pred,pr,g==='mo']);
   const P=useMemo(()=>{
@@ -555,27 +555,26 @@ function OvTrend({M,flt,inScope}){
 
 /* ---------- Ghép phần tổng quan ---------- */
 function OvTop({M,flt,inScope}){
-  const pred=useMemo(()=>c=>matchPC(c,flt)&&inScope(M.coById.get(c.co)),[M,flt.product,flt.channel,flt.cluster,flt.company]);
+  const pred=useMemo(()=>c=>matchPC(c,flt)&&inScope(M.coById.get(c.co)),[M,flt.product,flt.channel,flt.cluster,flt.company,flt.mk]);
   const A=useMemo(()=>ovAgg(M,pred),[M,pred]);
   return html`<${OvPer} M=${M} pred=${pred} A0=${A} lab="6 ô chỉ số, khoảng cách kế hoạch">${(M2,A2)=>html`<${OvKpis} M=${M2} A=${A2} /><${OvGap} M=${M2} A=${A2} />`}<//>`;
 }
 /* v68 · Kỳ xem: một ô chọn tháng chung cho cả trang (PerBar) và một ô riêng trên từng biểu đồ (OvPer). Dữ liệu có từ tháng nào thì chọn được từ tháng đó. */
 const ovPerLab=m=>m?'Tháng '+Number(m.slice(5,7))+'/'+m.slice(0,4):'';
 function PerBar({M,per,setPer}){const ops=M.ops;if(!ops||!M.syn)return null;const ms=ops.dataMonths||[];if(ms.length<2)return null;
-  return html`<div class="kk-gper" role="group" aria-label="Kỳ xem chung"><label><span>Kỳ xem cho cả trang</span>
-    <select value=${per} onChange=${e=>setPer(e.target.value===M.syn.period?'':e.target.value)}>${ms.slice().reverse().map(m=>html`<option key=${m} value=${m}>${ovPerLab(m)}${m===M.syn.period?' (mặc định)':''}</option>`)}</select></label>
-    <span class="kk-gper-n">Từng biểu đồ có ô Kỳ xem riêng nếu muốn xem tháng khác.</span></div>`;}
+  return html`<div class="kk-gper" role="group" aria-label="Kỳ xem chung"><label><span>Kỳ xem</span>
+    <select value=${per} onChange=${e=>setPer(e.target.value===M.syn.period?'':e.target.value)}>${ms.slice().reverse().map(m=>html`<option key=${m} value=${m}>${ovPerLab(m)}${m===M.syn.period?' (mặc định)':''}</option>`)}</select></label></div>`;}
 function OvPer({M,pred,A0,lab,children}){
   const ops=M.ops,base=M.syn?M.syn.period:'';const [p,setP]=useState('');const own=!!p&&p!==base;
   const M2=useMemo(()=>{if(!own||!ops)return M;const S=ops.view(p,false);return S?{...M,syn:S}:M;},[M,p]);
   const A=useMemo(()=>own&&pred&&M2.syn?ovAgg(M2,pred):A0,[M2,pred,A0]);
   const ms=ops?ops.dataMonths||[]:[];
-  return html`<div class=${'kk-perw'+(own?' own':'')}>${ms.length>1?html`<div class="kk-perbar"><label><span>Kỳ xem${lab?' · '+lab:''}</span>
-      <select value=${own?p:''} onChange=${e=>setP(e.target.value)}><option value="">Theo kỳ chung (${ovPerLab(base)})</option>${ms.slice().reverse().map(m=>html`<option key=${m} value=${m}>${ovPerLab(m)}</option>`)}</select></label></div>`:null}${children(M2,A)}</div>`;
+  return html`<div class=${'kk-perw'+(own?' own':'')}>${ms.length>1?html`<div class="kk-perbar"><label>
+      <select value=${own?p:''} onChange=${e=>setP(e.target.value)} aria-label=${'Kỳ xem'+(lab?' · '+lab:'')} title=${'Kỳ xem'+(lab?' · '+lab:'')}><option value="">Theo kỳ chung (${ovPerLab(base)})</option>${ms.slice().reverse().map(m=>html`<option key=${m} value=${m}>${ovPerLab(m)}</option>`)}</select></label></div>`:null}${children(M2,A)}</div>`;
 }
 /* v66 · Tầng CTTV: cùng bộ thẻ Tổng quan cho một CTTV (mặc định CTTV doanh thu lớn nhất trong phạm vi), chi tiết theo sản phẩm. */
 function OvCoLevel({M,flt,setFlt,ct,onOpen,asOf,setAsOf,sliceTxt}){
-  const list=useMemo(()=>M.companies.filter(c=>!flt.cluster||c.cl===flt.cluster).sort((a,b)=>((ct.get(b.id)||{}).v||0)-((ct.get(a.id)||{}).v||0)),[M,ct,flt.cluster]);
+  const list=useMemo(()=>M.companies.filter(c=>inFlt(flt,'cluster',c.cl)).sort((a,b)=>((ct.get(b.id)||{}).v||0)-((ct.get(a.id)||{}).v||0)),[M,ct,flt.cluster,flt.mk]);
   const [pick,setPick]=useState('');
   const co=flt.company||(list.some(c=>c.id===pick)?pick:(list[0]||{}).id);
   if(!co||!M.coById.has(co))return null;
@@ -589,7 +588,7 @@ function OvCoLevel({M,flt,setFlt,ct,onOpen,asOf,setAsOf,sliceTxt}){
 }
 function OvBottom({M,flt,setFlt,onOpen,inScope,lvl}){
   const dim0=lvl==='cl'?'co':lvl==='co'?'p':'cl';
-  const pred=useMemo(()=>c=>matchPC(c,flt)&&inScope(M.coById.get(c.co)),[M,flt.product,flt.channel,flt.cluster,flt.company]);
+  const pred=useMemo(()=>c=>matchPC(c,flt)&&inScope(M.coById.get(c.co)),[M,flt.product,flt.channel,flt.cluster,flt.company,flt.mk]);
   const A=useMemo(()=>ovAgg(M,pred),[M,pred]);
   const P=(lab,f)=>html`<${OvPer} M=${M} pred=${pred} A0=${A} lab=${lab}>${f}<//>`;
   return html`${lvl==='co'?null:P('bản đồ nhiệt',(M2,A2)=>html`<${OvHeat} M=${M2} A=${A2} pred=${pred} onOpen=${onOpen} />`)}
@@ -633,7 +632,7 @@ function OvGap({M,A}){
     <div class="card-b ov-gap-b">
       <${OvGapPanel} title=${'Tháng '+Mo+'/'+Y} done=${T.a} plan=${T.pmF} sched=${T.pm} schedLab=${lab} left=${leftM} elapsed=${el} unit="tháng"
         tipX=${REAL?'Nhịp hiện tại tính cả 005 tạm tính, gồm phần ghi ngày tương lai dồn vào '+(AS_OF||'cuối kỳ')+'.':null} />
-      <${OvGapPanel} title=${'Năm '+Y} done=${T.ytd} plan=${T.pYr} sched=${T.pY} schedLab=${lab} left=${wdFut} elapsed=${wdPast} unit="năm"
+      <${OvGapPanel} title=${'Năm '+Y} done=${T.ytd} plan=${T.pYr} sched=${T.pYs} schedLab=${lab} left=${wdFut} elapsed=${wdPast} unit="năm"
         tipX=${'Nhịp hiện tại = lũy kế ÷ '+wdPast+' ngày làm việc đã qua trong năm.'} />
     </div></section>`;
 }
@@ -642,8 +641,8 @@ function OvGap({M,A}){
    180 ngày gần nhất tới ngày đang xem, tách theo sản phẩm; so 7/30/90 ngày với cùng số ngày liền trước. Đơn vị: tỷ đồng. */
 function OvMetric({M,flt,inScope}){
   const K=ovKUI();
-  const pred=useMemo(()=>c=>matchPC(c,flt)&&inScope(M.coById.get(c.co)),[M,flt.product,flt.channel,flt.cluster,flt.company]);
-  const prods=M.products.filter(p=>!flt.product||p.id===flt.product);
+  const pred=useMemo(()=>c=>matchPC(c,flt)&&inScope(M.coById.get(c.co)),[M,flt.product,flt.channel,flt.cluster,flt.company,flt.mk]);
+  const prods=M.products.filter(p=>inFlt(flt,'product',p.id));
   const data=useMemo(()=>{if(!K)return null;const S=M.syn,day=864e5,end=Date.UTC(S.Y,S.Mo-1,S.asOfDefault),start=end-179*day;
     const ser=prods.map(p=>ovDaily(M,pred,p.id));const out=[];
     for(let t=start;t<=end;t+=day){const d=new Date(t);out.push({date:d.toISOString().slice(0,10),parts:ser.map(m=>(m.get(t)||0)/1e9)});}
@@ -659,8 +658,8 @@ function OvMetric({M,flt,inScope}){
    Dữ liệu ngày từ 1/1 năm đầu tới ngày đang xem, tách theo sản phẩm; so 30/90/365 ngày với cùng số ngày liền trước. */
 function OvTrendK({M,flt,inScope}){
   const K=ovKUI(),S=M.syn;
-  const pred=useMemo(()=>c=>matchPC(c,flt)&&inScope(M.coById.get(c.co)),[M,flt.product,flt.channel,flt.cluster,flt.company]);
-  const prods=M.products.filter(p=>!flt.product||p.id===flt.product);
+  const pred=useMemo(()=>c=>matchPC(c,flt)&&inScope(M.coById.get(c.co)),[M,flt.product,flt.channel,flt.cluster,flt.company,flt.mk]);
+  const prods=M.products.filter(p=>inFlt(flt,'product',p.id));
   const D=useMemo(()=>{if(!K)return null;const day=864e5,end=Date.UTC(S.Y,S.Mo-1,S.asOfDefault),start=Date.UTC(S.Y-2,0,1);
     const ser=prods.map(p=>ovDaily(M,pred,p.id));const out=[];let a=0,b=0;
     for(let t=start;t<=end;t+=day){const v=ser.map(m=>m.get(t)||0);const s=v.reduce((x,y)=>x+y,0);if(t>end-365*day)a+=s;else if(t>end-730*day)b+=s;
@@ -678,7 +677,7 @@ function OvTrendK({M,flt,inScope}){
    Mỗi ô một ngày, độ đậm (và độ cao khi xem dạng địa hình) theo doanh thu ngày, tỷ đồng. */
 function OvTerrain({M,flt,inScope}){
   const K=ovKUI();
-  const pred=useMemo(()=>c=>matchPC(c,flt)&&inScope(M.coById.get(c.co)),[M,flt.product,flt.channel,flt.cluster,flt.company]);
+  const pred=useMemo(()=>c=>matchPC(c,flt)&&inScope(M.coById.get(c.co)),[M,flt.product,flt.channel,flt.cluster,flt.company,flt.mk]);
   const D=useMemo(()=>{if(!K||!K.ActivityTerrain)return null;const S=M.syn,day=864e5,end=Date.UTC(S.Y,S.Mo-1,S.asOfDefault),start=end-363*day;
     const m=ovDaily(M,pred,flt.product||'');const data=[];for(let t=start;t<=end;t+=day)data.push(Math.round((m.get(t)||0)/1e7)/100);
     return {data,endDate:new Date(end).toISOString().slice(0,10)};},[M,pred]);

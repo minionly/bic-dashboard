@@ -136,7 +136,7 @@ function TrendHero({M:M0,flt,setFlt,D:D0,setD:setD0,onOpen,inScope,scopeName,sin
   const S=M.syn;const S0=ops?ops.view(per,false):S;const yr=view==='wk'||view==='mo';
   const X=useMemo(()=>{const pred=c=>matchPC(c,flt)&&inScope(M.coById.get(c.co));const one=cp=>[...synSeriesC(M,pred,()=>1,cp).values()][0]||new Float64Array(n+1);
     const all=one('all'),d5=one('d5'),d1=new Float64Array(n+1);for(let d=1;d<=n;d++)d1[d]=all[d]-d5[d];
-    return {pred,all:{s:all},d1:{s:d1},renew:{s:one('renew')},new:{s:one('new')},unc:{s:one('unc')},P:[...planBy(M,pred,()=>1).values()].reduce((a,b)=>a+b,0),cells:S.cells.filter(pred)};},[M,flt.product,flt.channel,flt.cluster,flt.company]);
+    return {pred,all:{s:all},d1:{s:d1},renew:{s:one('renew')},new:{s:one('new')},unc:{s:one('unc')},P:[...planBy(M,pred,()=>1).values()].reduce((a,b)=>a+b,0),cells:S.cells.filter(pred)};},[M,flt.product,flt.channel,flt.cluster,flt.company,flt.mk]);
   const V=useMemo(()=>{
     const p=paceOf(M,X.all.s,X.P,D);const N=p.N,el=p.el,rem=p.rem;
     const mt={renew:sumTo(X.renew.s,D),new:sumTo(X.new.s,D),unc:sumTo(X.unc.s,D)};
@@ -274,14 +274,11 @@ function Slicers({M,flt,setFlt}){
   const vol=useMemo(()=>{const m=new Map();for(const f of M.facts)m.set(f.ch,(m.get(f.ch)||0)+f.m);return m;},[M]);
   const chans=(flt.product?[...M.channelsByProduct[flt.product]]:[...M.allChannels]).sort((a,b)=>(vol.get(b)||0)-(vol.get(a)||0));
   const setP=v=>{const n={...flt,product:v};if(v&&n.channel&&!M.channelsByProduct[v].has(n.channel))n.channel='';setFlt(n);};
-  return html`<div class="slicers" aria-label="Lọc theo nghiệp vụ và kênh bán">
-    <div class="sl" role="group" aria-label="Nghiệp vụ"><span class="sl-l">${DI.box}Nghiệp vụ</span>
-      <button type="button" aria-pressed=${!flt.product?'true':'false'} onClick=${()=>setP('')}>Tổng quan</button>
-      ${M.products.map(p=>html`<button type="button" key=${p.id} id=${'sl-p-'+p.id} aria-pressed=${flt.product===p.id?'true':'false'} onClick=${()=>setP(flt.product===p.id?'':p.id)}>${p.name}</button>`)}</div>
-    <div class="sl" role="group" aria-label="Kênh bán"><span class="sl-l">${DI.share}Kênh bán</span>
-      <button type="button" aria-pressed=${!flt.channel?'true':'false'} onClick=${()=>setFlt({...flt,channel:''})}>Tất cả kênh</button>
-      ${chans.map(c=>html`<button type="button" key=${c} aria-pressed=${flt.channel===c?'true':'false'} onClick=${()=>setFlt({...flt,channel:flt.channel===c?'':c})}>${c}</button>`)}</div>
-    ${isSliced(flt)?html`<p class="sl-note"><${IllTag} /> ${[flt.product?M.prodName[flt.product]:null,flt.channel?'kênh '+flt.channel:null].filter(Boolean).join(' · ')}: tỷ lệ so với kế hoạch phân bổ mô phỏng.</p>`:null}</div>`;
+  // Gọn lại thành hai ô chọn như Phạm vi, chọn được nhiều mục (anh Vũ 14/12)
+  return html`<div class="slicers kk-slf" aria-label="Lọc theo nghiệp vụ và kênh bán">
+    <${MultiSel} id="s-prod" icon=${DI.box} label="Nghiệp vụ" all="Tất cả nghiệp vụ" k="product" flt=${flt} setFlt=${setFlt} M=${M} opts=${M.products.map(p=>[p.id,p.name])} />
+    <${MultiSel} id="s-chan" icon=${DI.share} label="Kênh bán" all="Tất cả kênh" k="channel" flt=${flt} setFlt=${setFlt} M=${M} opts=${chans.map(c=>[c,c])} />
+  </div>`;
 }
 
 /* ---------- CTTV theo ba mức; cơ cấu phí một dòng ---------- */
@@ -313,7 +310,7 @@ function CoCompare({M,id,flt}){
     const pT=peers.reduce((a,x)=>a+(plm.get(x.id)||0),0);const mine=new Map(),theirs=new Map();const ps=new Set(peers.map(x=>x.id));
     for(const cell of S.cells){if(HIDE_CH.has(cell.ch)||!matchPC(cell,flt))continue;const k=bigKey(cell)+'¦'+cell.ch;if(cell.co===id)mine.set(k,(mine.get(k)||0)+cell.act);else if(ps.has(cell.co))theirs.set(k,(theirs.get(k)||0)+cell.act);}
     const pot=[...theirs.entries()].map(([k,v])=>{const exp=pT>0?v/pT*T:0;const m=mine.get(k)||0;return {k,v:exp-m,exp,m};}).filter(x=>x.v>T*0.005).sort((a,b)=>b.v-a.v).slice(0,5);
-    return {nv,ch,cur,ly,pm,peers,own,cl,sys,pr,pot,T};},[M,id,flt.product,flt.channel]);
+    return {nv,ch,cur,ly,pm,peers,own,cl,sys,pr,pot,T};},[M,id,flt.product,flt.channel,flt.mk]);
   const base=basis==='yoy'?'ly':'pm';const mNow='tháng '+S.Mo+'/'+S.Y,mBase=basis==='yoy'?'tháng '+S.Mo+'/'+(S.Y-1):'tháng '+S.pM+'/'+S.pY;const bl=basis==='yoy'?mBase+' (cùng kỳ năm trước)':mBase+' (tháng trước)';
   const rows=m=>[...m.entries()].map(([k,o])=>({k,label:k.includes('|')||M.prodName[k]?bigKeyLabel(M,k):k,v:o.cur-o[base],sub:o[base]>0?sPct((o.cur-o[base])/o[base]*100):''})).filter(r=>Math.abs(r.v)>=Math.max(1e6,X.cur*0.003)).sort((a,b)=>a.v-b.v);
   const nvR=rows(X.nv),chR=rows(X.ch);const d=X.cur-X[base];const dp=X[base]>0?d/X[base]*100:null;
