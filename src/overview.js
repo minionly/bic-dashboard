@@ -5,6 +5,7 @@
 
 const OV_C={dk:'#0A5550',gr:'#2E9C94',yl:'#FFA600',or:'#FF6B7B',rd:'#C8324A',ne:'#CDD6D5',on:'#A7C2BE',te:'#0D746E',lo:'#FFA600',ink:'#13201E'};
 const OV_PAL=['#0D746E','#0083B0','#7682DE','#E46CCA','#FF6B7B','#FFA600','#A3B1AF'];
+const OV_PALX=['#9F1239','#3F6212','#1E40AF','#854D0E','#155E75','#7C2D12'];   // v69 · màu đậm thêm khi tỷ trọng có hơn 6 phần
 const OV_DARKTXT=new Set(['yl','ne','on','lo','or']);
 const ovTxt=l=>OV_DARKTXT.has(l)?'#17221F':'#fff';
 
@@ -167,10 +168,11 @@ const OV_INFO={
 function OvShare({M,A,flt,setFlt}){
   const [bs,setBs]=useState('ytd'),[dim,setDim]=useState('p'),[sel,setSel]=useState(0);
   const rows=[...A.dims[dim].values()].map(g=>({k:g.k,v:bs==='ytd'?g.ytd:g.a})).filter(r=>r.v>0).sort((a,b)=>b.v-a.v);
-  const top=rows.slice(0,6),rest=rows.slice(6).reduce((s,r)=>s+r.v,0);if(rest>0)top.push({k:'__',v:rest,n:rows.length-6});
+  const lim=dim==='cl'?rows.length:6;   // v69 · theo cụm: hiện đủ mọi cụm, không gộp "Khác" (anh Vũ 14/12)
+  const top=rows.slice(0,lim),rest=rows.slice(lim).reduce((s,r)=>s+r.v,0);if(rest>0)top.push({k:'__',v:rest,n:rows.length-lim});
   const tot=top.reduce((s,r)=>s+r.v,0);
   const C=120,R=90,SW=22,GAP=top.length>1?2.4:0;
-  let at=0;const arcs=top.map((r,i)=>{const sw=r.v/tot*360,s={from:at,to:at+sw,mid:at+sw/2};at+=sw;return {...s,c:r.k==='__'?OV_PAL[OV_PAL.length-1]:OV_PAL[i%(OV_PAL.length-1)],r};});
+  let at=0;const arcs=top.map((r,i)=>{const sw=r.v/tot*360,s={from:at,to:at+sw,mid:at+sw/2};at+=sw;return {...s,c:r.k==='__'?OV_PAL[OV_PAL.length-1]:i<OV_PAL.length-1?OV_PAL[i]:OV_PALX[(i-OV_PAL.length+1)%OV_PALX.length],r};});
   const pol=(deg)=>{const a=deg*Math.PI/180;return (C+R*Math.sin(a)).toFixed(2)+' '+(C-R*Math.cos(a)).toFixed(2);};
   const arcD=(f,t)=>t-f>=359.5?`M${C} ${C-R}A${R} ${R} 0 1 1 ${C-0.01} ${C-R}`:`M${pol(f)}A${R} ${R} 0 ${t-f>180?1:0} 1 ${pol(t)}`;
   const nm=r=>r.k==='__'?'Khác ('+r.n+')':ovName(M,dim,r.k);
