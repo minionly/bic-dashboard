@@ -462,7 +462,7 @@ async function exportXlsx(M,E,w,withActs){
 }
 async function exportPdf(M,E,w,withActs){
   await loadScript(LIB.pdf);await loadScript(LIB.pdfFonts);const P=window.pdfMake;const R=buildWeekly(M,E,w,withActs);
-  const T='#006B68',G='#55615F';
+  const T='#0D746E',G='#55615F';
   const tbl=(head,rows,widths)=>({table:{headerRows:1,widths:widths||head.map(()=>'auto'),body:[head.map(h=>({text:h,bold:true,color:'#fff',fillColor:T,fontSize:8})),...rows.map(r=>r.map((c,i)=>({text:String(c),fontSize:8,alignment:i>0&&/^[−+\d]/.test(String(c))?'right':'left'})))]},layout:{hLineColor:()=>'#D7E6E3',vLineColor:()=>'#D7E6E3',paddingTop:()=>3,paddingBottom:()=>3},margin:[0,4,0,10]});
   const H=t=>({text:t,fontSize:12,bold:true,color:T,margin:[0,10,0,4]});
   const doc={pageSize:'A4',pageMargins:[36,40,36,40],defaultStyle:{font:'Roboto',fontSize:9,color:'#262F2F'},

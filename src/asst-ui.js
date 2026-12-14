@@ -595,8 +595,8 @@ function ChatTab({E,ctx,ui,store,ai,chat,setChat,ask,onAsked}){
         :html`<${AnswerCard} key=${i} t=${t} E=${E} ui=${ui} ctx=${ctx} last=${i===chat.turns.length-1} busy=${busy} onAsk=${send} />`)}
       ${busy?html`<article class="ans loading" role="status">
         ${live?html`<p class="a-head"><i class="tone" aria-hidden="true"></i><span>${stripRefs(live)}</span></p>`:html`<p class="thinking"><i aria-hidden="true"></i><span>${step?'Đang lấy '+(TOOL_WORDS[step.name]||'số liệu')+'…':'Đang đối chiếu dữ liệu…'}</span></p>`}
-        <div class="skel" aria-hidden="true"><i style=${{width:'82%'}}></i><i style=${{width:'64%'}}></i><i style=${{width:'46%'}}></i></div>
-        <button type="button" class="linkish" onClick=${()=>ctlRef.current&&ctlRef.current.abort()}>Dừng</button></article>`:null}
+        ${chat.steps&&chat.steps.length?html`<ol class="kk-steps" aria-label="Các bước trợ lý đã làm">${chat.steps.map((s,j)=>html`<li key=${j} class=${j===chat.steps.length-1?'run':'ok'}><i aria-hidden="true"></i><span>${'Lấy '+(TOOL_WORDS[s.name]||'số liệu')}</span></li>`)}</ol>`:html`<div class="skel" aria-hidden="true"><i style=${{width:'82%'}}></i><i style=${{width:'64%'}}></i><i style=${{width:'46%'}}></i></div>`}
+        <button type="button" class="kk-stop" onClick=${()=>ctlRef.current&&ctlRef.current.abort()}><i aria-hidden="true"></i>Dừng</button></article>`:null}
       ${chat.err&&chat.err.code!=='cancelled'?html`<p class="errbox" role="alert">${errCopy(chat.err)}</p>`:null}
     </div>
     <div class="composer">
@@ -604,7 +604,7 @@ function ChatTab({E,ctx,ui,store,ai,chat,setChat,ask,onAsked}){
       <div class="cbox"><textarea id="chat-in" ref=${taRef} rows="1" disabled=${!!ai.locked} value=${txt} onInput=${e=>{setTxt(e.target.value);grow(e.target);}}
         onKeyDown=${e=>{if(e.key==='Enter'&&!e.shiftKey&&!(e.nativeEvent&&e.nativeEvent.isComposing)&&e.keyCode!==229){e.preventDefault();send(txt);}}} placeholder=${ai.locked?'Hỏi đáp AI đang hoàn thiện':off?'Chưa gọi được Claude ở trình xem này':'Hỏi về cụm, công ty, sản phẩm, kênh…'}></textarea>
         <button type="button" class="send" aria-label="Gửi câu hỏi" disabled=${!txt.trim()||busy||off} onClick=${()=>send(txt)}>${I.up}</button></div>
-      <div class="row"><span>Enter để gửi · Shift+Enter xuống dòng</span>
+      <div class="row"><span class="kk-ctx" title="Enter để gửi · Shift+Enter xuống dòng"><i aria-hidden="true"></i>Phạm vi: <b>${ctx.label}</b></span>
         ${chat.turns.length?html`<button type="button" class="linkish" onClick=${()=>setChat({turns:[],status:'idle',stream:'',err:null,steps:[]})}>Hội thoại mới</button>`:null}</div>
     </div>
   </div>`;

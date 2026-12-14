@@ -49,6 +49,9 @@ def page():
     vend = rd(SRC, 'vendor/voronoi.min.js')
     assert '</script' not in vend
     s = s.replace('<script src="https://cdn.jsdelivr.net/npm/htm@3.1.1/dist/htm.umd.js"></script>', '<script src="https://cdn.jsdelivr.net/npm/htm@3.1.1/dist/htm.umd.js"></script>\n<script>' + vend + '</script>', 1)
+    kui = rd(SRC, 'vendor/kokonut-ui.js')  # Kokonut UI (MetricCard, ActivityTerrain, SmoothTab, AILoadingState) dựng sẵn, gắn vào window.KUI
+    assert '</script' not in kui and '/*__KOKONUT_UI__*/' in s
+    s = s.replace('/*__KOKONUT_UI__*/', kui, 1)
     s = s.replace('/*__ASST_JS__*/', asst, 1)
     return s
 
