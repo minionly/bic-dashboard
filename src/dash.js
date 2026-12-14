@@ -112,7 +112,7 @@ function LockNote(){return null;}   // bản 28: bỏ hẳn thông báo khoá
 function SrcTag({on}){if(REAL)return null;return html`<span class=${'srct'+(on?' on':'')} title="Số có nguồn: tổng hợp từ tệp BIC bàn giao theo quy ước demo, chưa phải số hạch toán chính thức.">Có nguồn</span>`;}
 function IllTag(){return html`<span class="syn ill" title="Kế hoạch chi tiết theo nghiệp vụ và kênh là phân bổ mô phỏng từ kế hoạch tham chiếu của từng CTTV, không phải kế hoạch BIC giao.">KH phân bổ mô phỏng</span>`;}
 function ModeBar({M,mode,setMode}){
-  if(REAL)return null;
+  return null;   // Nguyen 14/12: toàn bộ dữ liệu là số BIC cung cấp, bỏ thanh chọn chế độ mô phỏng
   const P=periodLabel(M.period),sim=mode==='sim'&&!!M.syn;
   return html`<div class=${'modebar'+(sim?' sim':'')} role="group" aria-label="Chế độ dữ liệu">
     <div class="mb-seg"><button type="button" aria-pressed=${sim?'true':'false'} disabled=${!M.syn} onClick=${()=>setMode('sim')}><i class="dotc sim" aria-hidden="true"></i>Đầy đủ, có mô phỏng</button>
