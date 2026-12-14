@@ -189,7 +189,7 @@ function makeEngine(M){
     const id=vCompany(inp.company_id);const p=vProduct(inp.product);const ch=vChannel(inp.channel,p);const f={product:p,channel:ch};
     const scope=vEnum(inp.scope,['cluster','system'],'scope','cluster');
     const B=baselines(id,f);const c=B.c;
-    const set=scope==='cluster'?B.peers:B.all;
+    const set=scope==='cluster'?B.peers:B.all.filter(x=>x.cl);   // xếp hạng chỉ 38 CTTV có cụm
     const base=scope==='cluster'?B.cluster:B.system;
     let rows=set.map(x=>({x,v:B.ct.has(x.id)?B.ct.get(x.id).v:null,t:planOf(x.id,f),r:B.rate(x)})).sort((a,b)=>b.r-a.r);
     if(scope==='system'){const keep=new Set([...rows.slice(0,6),...rows.slice(-6)].map(r=>r.x.id));keep.add(id);rows=rows.filter(r=>keep.has(r.x.id));}
@@ -250,7 +250,7 @@ function makeEngine(M){
     const ct=totals(f);
     const rt=id=>planOf(id,f)>0&&ct.has(id)?ct.get(id).v/planOf(id,f)*100:null;
     const ref0=ex&&ct.has(ex)?ct.get(ex).v:null;const r0=ex?rt(ex):null;
-    const list=M.companies.filter(x=>ct.has(x.id)&&x.id!==ex&&planOf(x.id,f)>0).map(x=>({x,v:ct.get(x.id).v,t:planOf(x.id,f),r:rt(x.id)})).sort((a,b)=>b.r-a.r);
+    const list=M.cttv.filter(x=>ct.has(x.id)&&x.id!==ex&&planOf(x.id,f)>0).map(x=>({x,v:ct.get(x.id).v,t:planOf(x.id,f),r:rt(x.id)})).sort((a,b)=>b.r-a.r);
     const exCl=ex?M.coById.get(ex).cl:null;
     const sameCl=list.filter(r=>r.x.cl===exCl).slice(0,2);
     const picks=[...list.slice(0,lim)];for(const r of sameCl)if(!picks.includes(r))picks.push(r);
@@ -292,7 +292,7 @@ function makeEngine(M){
   function priorities(profile,f={},n=8){
     const ct=totals(f);const t0=todayVN();
     const rows=[];
-    for(const c of M.companies){
+    for(const c of M.cttv){
       const t=planOf(c.id,f);if(!ct.has(c.id)||!(t>0))continue;
       const v=ct.get(c.id).v;const r=v/t*100;if(!(r<PLAN_FULL))continue;
       const B=baselines(c.id,f);const cr=B.cluster;

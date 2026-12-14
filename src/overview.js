@@ -279,7 +279,7 @@ const ovList=l=>l.map((r,i)=>html`${i?', ':''}<b>${r.label}</b> ${r.f}`);
 function OvCompletion({M,A,flt,setFlt,onOpen,dim0}){
   const [bs,setBs]=useState('lk'),[dim,setDim]=useState(dim0||'cl');const kh=ovKh();
   const T=A.T,sys=bs==='lk'?ovR(T.ytd,T.pY):ovR(T.ytd,T.pYr);
-  const rows=[...A.dims[dim].values()].filter(g=>g.k!==BICIngest.NA_CO).map(g=>{const p=bs==='lk'?g.pY:g.pYr;return {k:g.k,v:ovR(g.ytd,p),label:ovName(M,dim,g.k),
+  const rows=[...A.dims[dim].values()].filter(g=>g.k!==BICIngest.NA_CO&&(dim!=='co'||(M.coById.get(g.k)||{}).cl)).map(g=>{const p=bs==='lk'?g.pY:g.pYr;return {k:g.k,v:ovR(g.ytd,p),label:ovName(M,dim,g.k),
     tip:[['Thực hiện',mS(g.ytd)],[kh+(bs==='lk'?' lũy kế':' năm'),mS(p)]]};}).filter(r=>r.v!=null).sort((a,b)=>b.v-a.v);
   const up=rows.filter(r=>sys!=null&&r.v>=sys),dn=rows.filter(r=>sys!=null&&r.v<sys);
   const F=r=>({label:r.label,f:'('+pct(r.v,0)+')'});
@@ -293,7 +293,7 @@ function OvCompletion({M,A,flt,setFlt,onOpen,dim0}){
 function OvGrowth({M,A,flt,setFlt,onOpen,dim0}){
   const [bs,setBs]=useState('lk'),[dim,setDim]=useState(dim0||'cl');
   const T=A.T,sys=bs==='lk'?ovG(T.ytd,T.lyY):ovG(T.a,T.ly);
-  const rows=[...A.dims[dim].values()].filter(g=>g.k!==BICIngest.NA_CO).map(g=>{const a=bs==='lk'?g.ytd:g.a,b=bs==='lk'?g.lyY:g.ly;return {k:g.k,v:ovG(a,b),label:ovName(M,dim,g.k),tip:[['Kỳ này',mS(a)],['Cùng kỳ',mS(b)]]};})
+  const rows=[...A.dims[dim].values()].filter(g=>g.k!==BICIngest.NA_CO&&(dim!=='co'||(M.coById.get(g.k)||{}).cl)).map(g=>{const a=bs==='lk'?g.ytd:g.a,b=bs==='lk'?g.lyY:g.ly;return {k:g.k,v:ovG(a,b),label:ovName(M,dim,g.k),tip:[['Kỳ này',mS(a)],['Cùng kỳ',mS(b)]]};})
     .filter(r=>r.v!=null&&isFinite(r.v)).sort((a,b)=>b.v-a.v);
   const neg=rows.filter(r=>r.v<0),pos=rows.length-neg.length,F=r=>({label:r.label,f:'('+gPct(r.v)+')'});
   return html`<section class="card ov-card" aria-labelledby="h-ovg"><header class="card-h"><h2 id="h-ovg">Tăng trưởng so cùng kỳ</h2>
@@ -574,7 +574,7 @@ function OvPer({M,pred,A0,lab,children}){
 }
 /* v66 · Tầng CTTV: cùng bộ thẻ Tổng quan cho một CTTV (mặc định CTTV doanh thu lớn nhất trong phạm vi), chi tiết theo sản phẩm. */
 function OvCoLevel({M,flt,setFlt,ct,onOpen,asOf,setAsOf,sliceTxt}){
-  const list=useMemo(()=>M.companies.filter(c=>inFlt(flt,'cluster',c.cl)).sort((a,b)=>((ct.get(b.id)||{}).v||0)-((ct.get(a.id)||{}).v||0)),[M,ct,flt.cluster,flt.mk]);
+  const list=useMemo(()=>M.cttv.filter(c=>inFlt(flt,'cluster',c.cl)).sort((a,b)=>((ct.get(b.id)||{}).v||0)-((ct.get(a.id)||{}).v||0)),[M,ct,flt.cluster,flt.mk]);
   const [pick,setPick]=useState('');
   const co=flt.company||(list.some(c=>c.id===pick)?pick:(list[0]||{}).id);
   if(!co||!M.coById.has(co))return null;

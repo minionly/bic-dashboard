@@ -44,7 +44,7 @@ const DT=Object.fromEntries(DATA_TYPES.map(d=>[d.id,d]));
 function dataState(M,id){
   const d=M.raw||{};
   if(id==='premium')return M.facts.length?{s:'partial',t:'Có '+periodLabel(M.period).toLowerCase()+': phí tạm tính theo quy ước demo, ngày theo tuần là giả lập.'}:{s:'missing',t:'Chưa có.'};
-  if(id==='plan_year')return M.target.size?{s:'have',t:'Có cho '+M.target.size+'/'+M.companies.length+' công ty (bảng mục tiêu PHH 2026).'}:{s:'missing',t:'Chưa có.'};
+  if(id==='plan_year')return M.target.size?{s:'have',t:'Có cho '+[...M.target.keys()].filter(id=>(M.coById.get(id)||{}).cl).length+'/'+M.cttv.length+' công ty (bảng mục tiêu PHH 2026).'}:{s:'missing',t:'Chưa có.'};
   if(id==='plan_split')return {s:'partial',t:'Có lịch phân khai theo tháng cho toàn hệ thống, chưa có theo công ty. Trang tạm lấy kế hoạch tháng = 10% kế hoạch năm.'};
   if(id==='subproduct')return {s:'partial',t:'Con người đã có phân nhóm (Học sinh, Sức khỏe, Tai nạn, Du lịch). Xe cơ giới, Trách nhiệm – Hỗn hợp chưa có sản phẩm con.'};
   if(id==='report_tpl')return {s:'missing',t:'Chưa nhận mẫu. Trang đang xuất theo mẫu tạm.'};
@@ -436,11 +436,12 @@ function buildWeekly(M,E,w,withActs){
   const chRows=[...new Set([...chc.keys()])].filter(k=>!HIDE_CH.has(k)).map(k=>({name:k,wv:v(chw,k),cv:v(chc,k)})).sort((a,b)=>b.cv-a.cv);
   let pri=[];try{pri=E.priorities(Store.get().profile,{},5);}catch(e){}
   let acts=[],actsN=0;try{const all=(Store.get().profile.actions||[]).filter(a=>a.status!=='Hoàn tất');actsN=all.length;if(withActs)acts=all;}catch(e){}
-  const nFull=coRows.filter(x=>x.p!=null&&x.p>=PLAN_FULL).length,nRated=coRows.filter(x=>x.p!=null).length;
+  const coList=coRows.filter(x=>x.c.cl);   // bảng theo công ty: 38 CTTV; tổng hệ thống vẫn cộng mọi đơn vị
+  const nFull=coList.filter(x=>x.p!=null&&x.p>=PLAN_FULL).length,nRated=coList.filter(x=>x.p!=null).length;
   const hid=sumBy(M,f=>f.w<=w&&HIDE_CH.has(f.ch),f=>1);const hidV=hid.has(1)?hid.get(1).v:0;
   const missing=DATA_TYPES.map(d=>({d,st:dataState(M,d.id)})).filter(x=>x.st.s!=='have');
-  return {W,w,coRows,clRows,sysW,sysC,sysT,sysP:sysT>0?sysC/sysT*100:null,prodRows,chRows,pri,acts,actsN,missing,nFull,nRated,hidV,
-    scope:'Toàn hệ thống · '+M.companies.length+' CTTV · tất cả nghiệp vụ và kênh (không theo bộ lọc đang chọn trên trang)',
+  return {W,w,coRows:coList,clRows,sysW,sysC,sysT,sysP:sysT>0?sysC/sysT*100:null,prodRows,chRows,pri,acts,actsN,missing,nFull,nRated,hidV,
+    scope:'Toàn hệ thống · '+M.cttv.length+' CTTV · tất cả nghiệp vụ và kênh (không theo bộ lọc đang chọn trên trang)',
     status:'Số tiền lấy từ tệp BIC bàn giao (phí tạm tính '+periodLabel(M.period).toLowerCase()+'). Việc chia theo tuần là giả lập: lũy kế đến tuần cuối bằng tổng tháng có nguồn, các tuần trước đó chỉ minh họa.',
     title:'Báo cáo tuần bán lẻ BIC · tuần '+dateVN(W.start_date)+'–'+dateVN(W.end_date)+'/'+W.end_date.slice(0,4),
     notes:['Phí tạm tính theo quy ước demo, chưa phải doanh thu chính thức.','Số tiền từ nguồn, phân bổ tuần giả lập; lũy kế tính từ 01/'+M.period.split('-')[1]+' đến hết tuần.','% so với kế hoạch tham chiếu = lũy kế tháng ÷ kế hoạch tháng của CTTV (10% kế hoạch năm, cộng '+tyNum(sysT)+' tỷ, chờ BIC xác nhận). Đạt kế hoạch là từ 100%; mức màu: trên '+LVL_HI+'%, '+LVL_LO+'–'+LVL_HI+'%, dưới '+LVL_LO+'%.',(hidV?'Kênh ẩn vẫn tính trong tổng: '+vnd(hidV)+' ('+[...HIDE_CH].join(', ')+').':''),'Mẫu báo cáo tạm của bản demo, chờ mẫu Excel/PDF của BIC.'].filter(Boolean)};

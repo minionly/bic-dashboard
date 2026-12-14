@@ -400,6 +400,7 @@ function buildModel(raw){
   const facts=raw.facts.map(r=>({w:Number(r[ix.week_id]),co:String(r[ix.company_id]),p:String(r[ix.product_id]),sg:r[ix.subgroup]?String(r[ix.subgroup]):'',ch:String(r[ix.channel]),m:Number(r[ix.amount_minor]),n:Number(r[ix.source_row_count])}));
   const companies=raw.companies.map(c=>({id:String(c.company_id),name:String(c.company_name),cl:String(c.cluster_id)}));
   const coById=new Map(companies.map(c=>[c.id,c]));
+  const cttv=companies.filter(c=>c.cl);   // 38 CTTV có cụm: mọi danh sách, số đếm, xếp hạng dùng cttv; Hội Sở Chính và "Chưa có thông tin" chỉ nằm trong tổng hệ thống
   const clusterIds=[...new Set(companies.map(c=>c.cl))].filter(Boolean).sort((a,b)=>{const na=/^\d+$/.test(a),nb=/^\d+$/.test(b);if(na&&nb)return a-b;if(na)return 1;if(nb)return -1;return a.localeCompare(b);});
   const products=raw.products.map(p=>({id:String(p.product_id),name:String(p.product_name)}));
   const prodName=Object.fromEntries(products.map(p=>[p.id,p.name]));
@@ -414,7 +415,7 @@ function buildModel(raw){
   const tSum=[...target.values()].reduce((a,b)=>a+b,0);const oct=(plan.source_monthly_schedule||[]).find(r=>r.month===raw.period);
   PLAN_NOTE=PLAN_REF?'Chưa có kế hoạch BIC cho tháng này. Mốc tạm = bình quân 3 tháng liền trước của từng công ty, cộng '+nf(2,2).format(tSum/1e9)+' tỷ.':REAL?'Kế hoạch BIC tháng '+Number(mo)+': '+nf(2,2).format(tSum/1e9)+' tỷ, giao theo CTTV.':target.size?('Kế hoạch tháng '+Number(mo)+' = 10% kế hoạch năm của từng công ty (bảng PHH), cộng '+nf(2,2).format(tSum/1e9)+' tỷ.'+(oct?' Bảng phân khai tháng ghi '+nf(2,2).format(oct.target_vnd/1e9)+' tỷ, lệch '+nf(2,2).format(Math.abs(tSum-oct.target_vnd)/1e9)+' tỷ; chờ anh Vũ xác nhận nguồn kế hoạch.':'')):'Tệp chưa có kế hoạch theo công ty.';
   const present=new Set(facts.map(f=>f.co));
-  const M={raw,scale,facts,companies,coById,clusterIds,products,prodName,channelsByProduct,allChannels,subgroups,weeks:raw.weeks,period:raw.period,target,tSum,present};
+  const M={raw,scale,facts,companies,cttv,coById,clusterIds,products,prodName,channelsByProduct,allChannels,subgroups,weeks:raw.weeks,period:raw.period,target,tSum,present};
   // Có `operational` thì dùng dữ liệu vận hành đã nạp; các hàm tự sinh số (buildSyn) chỉ còn chạy với tệp đời cũ không có phần này.
   try{M.ops=buildOps(M);M.syn=M.ops?M.ops.view(M.period,false):buildSyn(M);M.pc=M.syn;SPLIT_PLAN=!!(M.syn&&M.syn.cells&&M.syn.cells.length);}catch(e){try{console.error(e);}catch(_){}M.ops=null;M.syn=null;M.pc=null;SPLIT_PLAN=false;}
   // Số thật, tháng đang chạy: so lũy kế với phần mốc tạm tương ứng số ngày làm việc đã qua (cùng phép tính với thẻ Tốc độ).
@@ -571,7 +572,7 @@ function App({M:M0,onReplaceData}){
     </aside>
     <div class="stage">
     <header class="topbar">
-      <div class="tb-title"><p class="tt">Dashboard theo dõi kinh doanh bán lẻ</p><p class="ts">${periodLabel(M.period)}${REAL&&AS_OF?' · số đến '+AS_OF:''} · ${M.companies.length} đơn vị · ${M.clusterIds.length} cụm · ${REAL?'số BIC, quy tắc tạm chờ xác nhận':'bản demo nội bộ'}</p></div>
+      <div class="tb-title"><p class="tt">Dashboard theo dõi kinh doanh bán lẻ</p><p class="ts">${periodLabel(M.period)}${REAL&&AS_OF?' · số đến '+AS_OF:''} · ${M.cttv.length} đơn vị · ${M.clusterIds.length} cụm · ${REAL?'số BIC, quy tắc tạm chờ xác nhận':'bản demo nội bộ'}</p></div>
       ${isCo?html`<div class="tb-co"><span class="fic" aria-hidden="true">${DI.building}</span><div><p class="l">Đang xem CTTV</p><p class="v">${M.coById.get(view.id).name} · ${clusterLabel(M.coById.get(view.id).cl)}</p></div></div>`:html`<${Filters} M=${M} flt=${flt} setFlt=${setFlt} />`}
       <button type="button" class="btn ai" ref=${asstBtn} onClick=${()=>setAsstOpen(o=>!o)} aria-expanded=${asstOpen?'true':'false'}><span class="ni" aria-hidden="true">${DI.spark}</span><span>Trợ lý</span></button>
     </header>
@@ -633,7 +634,7 @@ function Filters({M,flt,setFlt,compact}){
     if(k==='product'&&n.channel&&v&&!M.channelsByProduct[v].has(n.channel)) n.channel='';
     setFlt(n);
   };
-  const cos=M.companies.filter(c=>inFlt(flt,'cluster',c.cl)).slice().sort((a,b)=>a.name.localeCompare(b.name,'vi'));
+  const cos=M.cttv.filter(c=>inFlt(flt,'cluster',c.cl)).slice().sort((a,b)=>a.name.localeCompare(b.name,'vi'));
   const chans=flt.product?[...M.channelsByProduct[flt.product]].sort((a,b)=>a.localeCompare(b,'vi')):M.allChannels;
   const dirty=compact?(flt.product||flt.channel):(flt.cluster||flt.company||flt.product||flt.channel||FLT_KEYS.some(k=>fMulti(flt,k)));
   const reset=()=>setFlt(compact?{...flt,product:'',channel:''}:EMPTY_FLT);
@@ -688,9 +689,9 @@ function scopeText(M,flt,compact){
 function Overview({tab,M,flt,setFlt,sort,setSort,onOpen,onBack,backLabel,onAsk,onAsstTab,goTab,ctxCo,setMode}){
   const ct=useMemo(()=>companyTotals(M,flt),[M,flt.product,flt.channel,flt.mk]);
   const inScope=c=>inFlt(flt,'cluster',c.cl)&&inFlt(flt,'company',c.id);
-  const scopeCos=M.companies.filter(inScope);
-  const withData=scopeCos.filter(c=>ct.has(c.id));
-  const total=withData.reduce((a,c)=>a+ct.get(c.id).v,0);
+  const withAll=M.companies.filter(inScope).filter(c=>ct.has(c.id));   // tổng: gồm cả đơn vị không thuộc cụm
+  const withData=withAll.filter(c=>c.cl);   // danh sách, đếm, xếp hạng: 38 CTTV
+  const total=withAll.reduce((a,c)=>a+ct.get(c.id).v,0);
   const scopeName=flt.company?M.coById.get(flt.company).name:fMulti(flt,'company')?fMulti(flt,'company').map(id=>coLabel(M,id)).join(', '):flt.cluster?clusterLabel(flt.cluster):fMulti(flt,'cluster')?fMulti(flt,'cluster').map(clusterLabel).join(', '):'Toàn hệ thống';
   const sliceTxt=isSliced(flt)?' · '+[flt.product?M.prodName[flt.product]:fMulti(flt,'product')?fMulti(flt,'product').map(p=>M.prodName[p]||p).join(', '):null,flt.channel?'kênh '+flt.channel:fMulti(flt,'channel')?'kênh '+fMulti(flt,'channel').join(', '):null].filter(Boolean).join(' · '):'';
 
@@ -705,7 +706,7 @@ function Overview({tab,M,flt,setFlt,sort,setSort,onOpen,onBack,backLabel,onAsk,o
   const filtered=isFiltered(flt);
   const clusterMode=!flt.cluster;
   const sysR=rateAgg(M,ct,M.companies.map(c=>c.id));
-  const scopeR=rateAgg(M,ct,withData.map(c=>c.id));
+  const scopeR=rateAgg(M,ct,withAll.map(c=>c.id));
   const lvlN={ok:0,warn:0,bad:0};if(!filtered)for(const c of withData){const l=lvlOf(rateOf(M,ct,c.id));if(l)lvlN[l]++;}
   const colorOf=p=>filtered?'var(--accent)':(LVL[lvlOf(p)]||{fill:'var(--neutral-bar)'}).fill;
   let secItems,secTitle,secLede,secAvg=null,secAvgLabel='',secRef=filtered?null:PLAN_FULL;
@@ -889,7 +890,7 @@ function Narrative({M,flt,ct,total,withData,scopeName}){
       <ul class="checks"><li>${I.search}<span>Việc cần kiểm tra: mở chi tiết ${low.c.name} để xem phần thiếu nằm ở nhóm sản phẩm và kênh nào, trước khi kết luận nguyên nhân. Kế hoạch tháng đang lấy 10% kế hoạch năm, chưa tính mùa vụ.</span></li></ul>`;
   }
   const cl=M.clusterIds.map(id=>({id,...rateAgg(M,ct,M.companies.filter(c=>c.cl===id).map(c=>c.id))})).filter(x=>x.p!=null).sort((a,b)=>b.p-a.p);
-  const sr=rateAgg(M,ct,withData.map(c=>c.id));
+  const sr=rateAgg(M,ct,M.companies.filter(c=>inFlt(flt,'cluster',c.cl)&&inFlt(flt,'company',c.id)&&ct.has(c.id)).map(c=>c.id));
   const under=withData.filter(c=>{const p=rateOf(M,ct,c.id);return p!=null&&p<PLAN_FULL;}).length;
   return html`<p class="say">Trong ${P}, phí tạm tính ${filtered?'theo bộ lọc đang chọn':'toàn hệ thống'} là <b>${money(total)}</b>${sr.p!=null?html`, ${ratio(sr)} (${money(sr.b)})`:null}. ${!filtered?html`<b>${under}/${withData.length}</b> công ty chưa đạt kế hoạch. `:null}${cl.length?html`${clusterLabel(cl[0].id)} có tỷ lệ cao nhất với <b>${pct(cl[0].p)}</b>, ${clusterLabel(cl[cl.length-1].id)} thấp nhất với <b>${pct(cl[cl.length-1].p)}</b>.`:null}</p>`;
 }
@@ -907,7 +908,7 @@ function CompanyTable({M,flt,ct,sort,setSort,onOpen,total,withData,scopeName}){
   const filtered=isFiltered(flt);
   const clR=useMemo(()=>{const m=new Map();for(const id of [...M.clusterIds,'']){m.set(id,rateAgg(M,ct,M.companies.filter(c=>c.cl===id).map(c=>c.id)));}return m;},[M,ct]);
   const rankIn=useMemo(()=>{const m=new Map();for(const id of M.clusterIds){const r=M.companies.filter(c=>c.cl===id&&rateOf(M,ct,c.id)!=null).sort((a,b)=>rateOf(M,ct,b.id)-rateOf(M,ct,a.id));r.forEach((c,i)=>m.set(c.id,{i:i+1,n:r.length}));}return m;},[M,ct]);
-  let rows=M.companies.filter(c=>(inFlt(flt,'cluster',c.cl))&&(inFlt(flt,'company',c.id))).map(c=>{
+  let rows=M.cttv.filter(c=>(inFlt(flt,'cluster',c.cl))&&(inFlt(flt,'company',c.id))).map(c=>{
     const v=ct.has(c.id)?ct.get(c.id).v:null;const t=(ct.plan||M.target).get(c.id)||null;const p=rateOf(M,ct,c.id);const cr=clR.get(c.cl);
     return {c,v,t,p,cr,d:p!=null&&cr.p!=null?p-cr.p:null,l:filtered?null:lvlOf(p)};
   });
@@ -1142,7 +1143,7 @@ function SourceDrawer({M,open,onClose,flt,onReplaceData}){
         <dt>Ngày theo tuần</dt><dd><span class="chip amber">Giả lập · ${M.raw.week_date_status}</span></dd>
         <dt>Bộ lọc đang áp dụng</dt><dd>${scopeText(M,flt,false)}</dd>
         <dt>Tệp nguồn</dt><dd>${Object.entries(M.raw.source_books||{}).map(([k,v])=>html`<div key=${k}><code>${v}</code></div>`)}</dd>
-        <dt>Danh mục</dt><dd>${M.companies.length} công ty, ${M.clusterIds.length} cụm, ${M.facts.length.toLocaleString('vi-VN')} dòng tổng hợp theo tuần</dd>
+        <dt>Danh mục</dt><dd>${M.cttv.length} công ty, ${M.clusterIds.length} cụm, ${M.facts.length.toLocaleString('vi-VN')} dòng tổng hợp theo tuần</dd>
       </dl>
 
       <h3>Công thức tạm của demo</h3>

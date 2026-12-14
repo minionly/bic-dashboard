@@ -137,7 +137,7 @@ function errCopy(e){
 }
 const PERMANENT=new Set(['not_granted','sampling_disabled','not_declared','capability_disabled','capability_removed']);
 
-function companyListText(M){return M.companies.map(c=>c.id+'='+c.name+' ('+clusterLabel(c.cl)+')').join('; ');}
+function companyListText(M){return M.cttv.map(c=>c.id+'='+c.name+' ('+clusterLabel(c.cl)+')').join('; ');}
 function rulesText(E){
   const M=E.M;
   return 'Bạn là trợ lý tham mưu cho anh Tuấn, phụ trách bán lẻ bảo hiểm PHI NHÂN THỌ của BIC (38 công ty thành viên, 10 cụm). Hôm nay là '+dateVNfull(todayVN())+' (giờ Việt Nam). Kỳ dữ liệu: '+periodLabel(M.period)+', snapshot '+E.snap+'.\n'+
