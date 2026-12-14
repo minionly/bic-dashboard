@@ -1,8 +1,8 @@
 
 /* ===== Trợ lý điều hành: theo theme BIC (xanh ngọc đậm + vàng nhấn). Nhận định AI dùng nền xanh nhạt, số căn cứ dùng nền xám để tách hai loại nội dung ===== */
 :root{
-  --kv-deep:#00403E; --kv-core:#006B68; --kv-ink:#1F3332; --kv-soft:#EDF8F6; --kv-line:#BFDFD9;
-  --ko:#FFB81C; --ko-deep:#7A5000; --ko-soft:#FFF6E0;
+  --kv-deep:#00403E; --kv-core:#0D746E; --kv-ink:#1F3332; --kv-soft:#EDF8F6; --kv-line:#BFDFD9;
+  --ko:#FFA600; --ko-deep:#7A5000; --ko-soft:#FFF6E0;
   --asst-w:448px;
 }
 .btn.ai{background:var(--kv-deep);border-color:var(--kv-deep);color:#fff}

@@ -132,8 +132,8 @@ function RateCols({items,note}){
     ${its.map((it,i)=>{const x=L+i*bw,g=Math.max(bw*0.2,(bw-64)/2),l=lvlOf(it.v)||'none',ev={onMouseEnter:()=>setHot(it.key),onMouseLeave:()=>setHot(null),onFocus:()=>setHot(it.key),onBlur:()=>setHot(null)};
       return html`<g key=${it.key} class=${'rc '+l+(it.sel?' sel':'')+(it.muted?' muted':'')} role=${it.onClick?'button':'img'} tabIndex=${it.onClick?'0':null} aria-label=${it.aria} onClick=${it.onClick} onKeyDown=${e=>{if(it.onClick&&(e.key==='Enter'||e.key===' ')){e.preventDefault();it.onClick();}}} ...${ev}>
         <rect class="hitc" x=${x} y=${T-14} width=${bw} height=${H-T+14}/>
-        <rect class="col" x=${x+g} y=${y(it.v)} width=${bw-2*g} height=${Math.max(1,y(0)-y(it.v))} rx="3"/>
-        <text class="v" x=${x+bw/2} y=${y(it.v)-5} text-anchor="middle">${pct(it.v)}</text>
+        <rect class="col" x=${x+g} y=${y(it.v)} width=${bw-2*g} height=${Math.max(1,y(0)-y(it.v))} rx=${Math.min(8,(bw-2*g)/2)}/>
+        <text class="v" x=${x+bw/2} y=${y(it.v)-12} text-anchor="middle">${pct(it.v)}</text>
         <text class="nm" x=${x+bw/2} y=${H-B+15} text-anchor="middle">${String(it.label).replace(/^Cụm /,'')}</text>
         <text class=${'st '+(it.v>=PLAN_FULL?'ok':'no')} x=${x+bw/2} y=${H-B+29} text-anchor="middle">${it.v>=PLAN_FULL?'đạt':'chưa đạt'}</text></g>`;})}
     <text class="gl" x=${W-R} y=${y(100)-5} text-anchor="end">100% kế hoạch</text>

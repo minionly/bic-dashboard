@@ -57,7 +57,7 @@ function ClusterTable({M,flt,setFlt,onOpen}){
 }
 
 /* ---------- Xu hướng 3 năm: một đường liền hoặc so từng năm; phí hoặc tỷ lệ bồi thường; tổng hoặc theo nghiệp vụ ---------- */
-const TR_COL={all:'#006B68',XCG:'#0B7A75',CN:'#4E9BD6',TN_HH:'#D99A00'},TR_YCOL=['#9DB5B2','#4E9BD6','#006B68'];
+const TR_COL={all:'#0D746E',XCG:'#0B7A75',CN:'#4E9BD6',TN_HH:'#D99A00'},TR_YCOL=['#9DB5B2','#4E9BD6','#0D746E'];
 function Trend3Y({M,flt,inScope,scopeName}){
   const S=M.syn,ops=M.ops;const [met,setMet]=useState('rev');const [mode,setMode]=useState('line');const [ser,setSer]=useState('all');const [zoom,setZoom]=useState(36);const [hot,setHot]=useState(null);
   const X=useMemo(()=>{if(!S||!ops)return null;const prods=M.products.map(p=>p.id);const rev={all:new Float64Array(36)};const has=new Uint8Array(36);for(const p of prods)rev[p]=new Float64Array(36);

@@ -50,14 +50,14 @@ function DivBars({rows,fmt,sep}){
 function pickEnds(rows,k,j){const s=[...rows].sort((a,b)=>a.v-b.v);if(s.length<=k+j)return {rows:s,sep:0};
   const lo=s.slice(0,k),hi=s.slice(-j);return {rows:[...lo,...hi],sep:k};}
 
-function DeepBtn({on,set,id}){
-  return html`<button type="button" class=${'deepb'+(on?' on':'')} aria-expanded=${on?'true':'false'} aria-controls=${id} onClick=${()=>set(!on)}>
-    <span>${on?'Thu gọn phân tích':'Phân tích sâu'}</span>${I.chev}</button>`;
+function DeepBtn({on,set,id,label,hint}){
+  return html`<span class="deepbw"><button type="button" class=${'deepb'+(on?' on':'')} aria-expanded=${on?'true':'false'} aria-controls=${id} onClick=${()=>set(!on)}>
+    <span>${on?'Thu gọn phân tích':(label||'Phân tích sâu')}</span>${I.chev}</button>${hint&&!on?html`<small class="deep-hint">${hint}</small>`:null}</span>`;
 }
 
 /* ---------- Chiều 1 · Tốc độ ---------- */
 function PaceBoard({M,flt,setFlt,D,setD,onOpen,inScope,scopeName}){
-  const S=M.syn,n=S.nDays;const [view,setView]=useState('day');const [deep,setDeep]=useState(false);const [curY,setCurY]=useState({});   // cột có line theo ngày, tuần, tháng (theo yêu cầu anh Tuấn); không dùng đường lũy kế
+  const S=M.syn,n=S.nDays;const [view,setView]=useState('day');const [deep,setDeep]=useState(false);const [who,setWho]=useState(false);const [curY,setCurY]=useState({});   // cột có line theo ngày, tuần, tháng (theo yêu cầu anh Tuấn); không dùng đường lũy kế
   const pred=useMemo(()=>c=>matchPC(c,flt)&&inScope(M.coById.get(c.co)),[M,flt.product,flt.channel,flt.cluster,flt.company]);
   // Số thật: r = phần DTPS (màu đậm), phần còn lại là 005 (màu nhạt). Bản demo: r = tái tục.
   const ser=useMemo(()=>{const a=new Float64Array(n+1),r=new Float64Array(n+1);let t5=0;
@@ -102,24 +102,26 @@ function PaceBoard({M,flt,setFlt,D,setD,onOpen,inScope,scopeName}){
         <div class=${'pz-st '+(st||'na')} role="status">
           ${!hasP?html`<p class="pz-badge">Chưa có ${KHW()}</p>`
           :st?html`<p class="pz-badge">${PACE_T[st]}</p>
-            <p class="pz-big num">${pct(ratio)}</p>
+            <p class="pz-big num" tabIndex="0" style=${{cursor:'help'}} ...${ovTipP(()=>({t:PACE_T[st],rows:[[ended?'Phí cả tháng':'Dự báo hết tháng',mS(ended?pace.mtd:pace.fc)],['÷ '+(PLAN_REF?'Mốc tạm tháng':'Kế hoạch tháng'),mS(P)],['= Tốc độ',pct(ratio)]],note:'Dưới 100%: kém tốc độ. Từ 100% đến dưới '+PACE_HI+'%: đủ tốc độ. Từ '+PACE_HI+'%: vượt tốc độ.'}))}>${pct(ratio)}</p>
             <p class="pz-l">${ended?'phí cả tháng / '+KHW():'dự báo hết tháng / '+KHW()}</p>
             <dl class="pz-kv">
-              <div><dt>${ended?'Phí cả tháng':'Dự báo hết tháng'}</dt><dd>${mS(ended?pace.mtd:pace.fc)}</dd></div>
-              <div><dt>${PLAN_REF?'Mốc tạm tháng':'Kế hoạch tháng'}</dt><dd>${mS(P)}</dd></div>
-              <div><dt>${gap<0?'Thiếu':'Vượt'}</dt><dd class=${'num '+(gap<0?'bad':'ok')}>${mS(Math.abs(gap))}</dd></div>
-              ${gap<0&&R.rem>0?html`<div><dt>Cần thêm mỗi ngày</dt><dd class="num bad">${mRate(-gap/R.rem)}</dd></div>`:null}</dl>`
+              <div tabIndex="0" style=${{cursor:'help'}} ...${ovTipP(()=>ended?{t:'Phí cả tháng',rows:[['Cộng phí từng ngày 1–'+n,mS(pace.mtd)]]}:{t:'Dự báo hết tháng',rows:[['Phí lũy kế tới '+dD,mS(pace.mtd)],['÷ Ngày làm việc đã qua',String(pace.el)],['× Ngày làm việc cả tháng',String(pace.N)],['= Dự báo',mS(pace.fc)]],note:'Giả định các ngày làm việc còn lại giữ đúng bình quân ngày '+mRate(pace.rate)+'.'})}><dt>${ended?'Phí cả tháng':'Dự báo hết tháng'}</dt><dd>${mS(ended?pace.mtd:pace.fc)}</dd></div>
+              <div tabIndex="0" style=${{cursor:'help'}} ...${ovTipP(()=>({t:PLAN_REF?'Mốc tạm tháng':'Kế hoạch tháng',rows:[['Phạm vi đang xem',mS(P)]],note:PLAN_REF?'Mốc tạm = bình quân 3 tháng liền trước, chưa phải kế hoạch BIC.':'Tổng kế hoạch tháng của các CTTV, nghiệp vụ, kênh trong phạm vi đang lọc.'}))}><dt>${PLAN_REF?'Mốc tạm tháng':'Kế hoạch tháng'}</dt><dd>${mS(P)}</dd></div>
+              <div tabIndex="0" style=${{cursor:'help'}} ...${ovTipP(()=>({t:gap<0?'Thiếu':'Vượt',rows:[[ended?'Phí cả tháng':'Dự báo hết tháng',mS(ended?pace.mtd:pace.fc)],['− '+(PLAN_REF?'Mốc tạm tháng':'Kế hoạch tháng'),mS(P)],['=',signM(gap),gap<0?'dn':'up']]}))}><dt>${gap<0?'Thiếu':'Vượt'}</dt><dd class=${'num '+(gap<0?'bad':'ok')}>${mS(Math.abs(gap))}</dd></div>
+              ${gap<0&&R.rem>0?html`<div tabIndex="0" style=${{cursor:'help'}} ...${ovTipP(()=>({t:'Cần thêm mỗi ngày',rows:[['Thiếu nếu giữ nhịp',mS(-gap)],['÷ Ngày làm việc còn lại',String(R.rem)],['= Cần thêm mỗi ngày',mRate(-gap/R.rem),'dn']],note:'Phần cộng thêm trên bình quân ngày hiện tại '+mRate(pace.rate)+'. Tổng cần mỗi ngày = '+mRate(pace.rate)+' + '+mRate(-gap/R.rem)+' ≈ '+mS(Math.max(0,pace.need))+', là số trên đường "Cần …/ngày" của biểu đồ.'}))}><dt>Cần thêm mỗi ngày</dt><dd class="num bad">${mRate(-gap/R.rem)}</dd></div>`:null}</dl>`
           :html`<p class="pz-badge">Chưa đủ ${S.minWD} ngày làm việc</p><p class="pz-l">Lũy kế ${dD}: ${mS(pace.mtd)}</p>`}
         </div>
       </div>
-      ${hasP&&st?html`<div class="pz-who">
+      ${hasP&&st?html`<div class=${'pz-whow'+(who?' on':'')}><button type="button" class="pz-tg" aria-expanded=${who?'true':'false'} aria-controls="pz-who" onClick=${()=>setWho(!who)}>
+          <span>Thiếu, vượt dự báo theo công ty, nghiệp vụ, kênh bán</span><small>${nBehind}/${R.co.length} công ty dưới nhịp</small><i aria-hidden="true">${I.chev}</i></button>
+        ${who?html`<div class="pz-who" id="pz-who">
         <div class="pz-col"><h3>Công ty <small>${nBehind}/${R.co.length} dưới nhịp</small></h3><${DivBars} rows=${co.rows} sep=${co.sep} fmt=${gM} /></div>
         <div class="pz-col"><h3>Nghiệp vụ</h3><${DivBars} rows=${nv} fmt=${gM} /></div>
         <div class="pz-col"><h3>Kênh bán</h3><${DivBars} rows=${ch} fmt=${gM} /></div>
-      </div>`:null}`}
-      <div class="pz-f"><span class="pz-note">${yr?'':(ended?'Thiếu, vượt so với ':'Thiếu, vượt dự báo so với ')+KHW()+' tháng'}${yr?'':PLAN_REF?' · mốc tạm = bình quân 3 tháng trước, chờ kế hoạch BIC':REAL&&isSliced(flt)?' · kế hoạch theo nghiệp vụ, kênh là ước tính chia theo cơ cấu 3 tháng trước':''}</span><${DeepBtn} on=${deep} set=${setDeep} id="pz-deep" /></div>
+      </div>`:null}</div>`:null}`}
+      <div class="pz-f"><span class="pz-note">${yr?'':(ended?'Thiếu, vượt so với ':'Thiếu, vượt dự báo so với ')+KHW()+' tháng'}${yr?'':PLAN_REF?' · mốc tạm = bình quân 3 tháng trước, chờ kế hoạch BIC':REAL&&isSliced(flt)?' · kế hoạch theo nghiệp vụ, kênh là ước tính chia theo cơ cấu 3 tháng trước':''}</span></div>
     </div></section>
-    <div id="pz-deep" class="deepw">${deep?html`<${TrendHero} M=${M} flt=${flt} setFlt=${setFlt} D=${D} setD=${setD} onOpen=${onOpen} inScope=${inScope} scopeName=${scopeName} />`:null}</div></div>`;
+    <div id="pz-deep" class="deepw" hidden>${false&&deep?html`<${TrendHero} M=${M} flt=${flt} setFlt=${setFlt} D=${D} setD=${setD} onOpen=${onOpen} inScope=${inScope} scopeName=${scopeName} />`:null}</div></div>`;
 }
 
 /* ---------- Chiều 2 · Tăng trưởng ---------- */

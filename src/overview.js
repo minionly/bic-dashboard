@@ -3,9 +3,9 @@
    Mỗi biểu đồ có một dòng nhận định. Chi tiết phụ hiện khi rê chuột (hoặc chạm) vào số.
    Tháng đang chạy: kế hoạch và cùng kỳ của tháng lấy phần tương ứng số ngày làm việc đã qua (PLAN_FRAC), giống thẻ Tốc độ. */
 
-const OV_C={dk:'#0A5A36',gr:'#23A05B',yl:'#F5B300',or:'#F07A1A',rd:'#CC2B2B',ne:'#C9D3D1',on:'#8FB3AE',te:'#006B68',lo:'#F5A300',ink:'#14302C'};
-const OV_PAL=['#006B68','#F5A300','#1E3A5F','#E4572E','#5BB8AE','#8A6FC4','#9AA5A3'];
-const OV_DARKTXT=new Set(['yl','ne','on','lo']);
+const OV_C={dk:'#0A5550',gr:'#2E9C94',yl:'#FFA600',or:'#FF6B7B',rd:'#C8324A',ne:'#CDD6D5',on:'#A7C2BE',te:'#0D746E',lo:'#FFA600',ink:'#13201E'};
+const OV_PAL=['#0D746E','#0083B0','#7682DE','#E46CCA','#FF6B7B','#FFA600','#A3B1AF'];
+const OV_DARKTXT=new Set(['yl','ne','on','lo','or']);
 const ovTxt=l=>OV_DARKTXT.has(l)?'#17221F':'#fff';
 
 function ovUseW(def){const ref=useRef(null),[w,setW]=useState(def);
@@ -43,7 +43,14 @@ const ovG=(a,b)=>b>0?(a-b)/b*100:null;
 const ovName=(M,d,k)=>d==='cl'?clusterLabel(k):d==='co'?coLabel(M,k):d==='p'?(M.prodName[k]||k):k;
 const ovDims=[['cl','Cụm'],['co','CTTV'],['p','Sản phẩm'],['ch','Kênh bán']];
 
+const ovKUI=()=>typeof window!=='undefined'&&window.KUI&&window.KUI.SmoothTab?window.KUI:null;
+/* Nút chọn trong thân thẻ dùng Swipe Tabs của Kokonut UI (thanh trượt theo tab, vuốt được). panels: mỗi tab một nội dung, vuốt ngang để chuyển. */
+function OvTabs({v,set,opts,label,panels,cls,pcls}){const K=ovKUI();
+  if(!K)return html`<span class="seg2 ov-seg2" role="tablist" aria-label=${label}>${opts.map(([k,l])=>html`<button type="button" key=${k} role="tab" aria-selected=${v===k?'true':'false'} onClick=${()=>set(k)}>${l}</button>`)}</span>${panels?panels(v):null}`;
+  return html`<div class=${'kui ov-kt'+(panels?' has-p':'')+(cls?' '+cls:'')}><${K.SmoothTab} className="max-w-none" label=${label} value=${v} onChange=${set}
+    panelClassName=${pcls||'p-0 min-h-0'} items=${opts.map(([k,l])=>({id:k,title:l,content:panels?html`<div class="kui-out">${panels(k)}</div>`:undefined}))} /></div>`;}
 function OvSeg({v,set,opts,label,body}){
+  if(body&&ovKUI())return html`<${OvTabs} v=${v} set=${set} opts=${opts} label=${label} />`;
   return html`<span class=${body?'seg2 ov-seg2':'seg live'} role="tablist" aria-label=${label}>${opts.map(([k,l])=>html`<button type="button" key=${k} role="tab" aria-selected=${v===k?'true':'false'} onClick=${()=>set(k)}>${l}</button>`)}</span>`;
 }
 
@@ -67,7 +74,35 @@ function ovTipMove(e){if(!OV_TT||!OV_TTon)return;let x=e&&e.clientX,y=e&&e.clien
 function ovTipHide(){if(OV_TT){OV_TT.classList.remove('on');}OV_TTon=false;}
 function ovTipP(get){return {'data-ovtip':'1',onMouseEnter:e=>ovTipShow(e,get()),onMouseMove:ovTipMove,onMouseLeave:ovTipHide,onFocus:e=>ovTipShow(e,get()),onBlur:ovTipHide};}
 const ovSgn=v=>v==null?'—':(v>=0?'+':MINUS)+nf(1,1).format(Math.abs(v));
-function OvIns({children}){return html`<p class="ov-ins">${children}</p>`;}
+/* v50 · Nhận định nhanh của từng biểu đồ: Claude (qua tài khoản người đang xem) viết đúng một câu từ số đang hiện trên thẻ.
+   Chưa gọi được Claude thì hiện câu tính sẵn. Kết quả lưu theo phiên để không gọi lại khi số không đổi. */
+const ovAI=(()=>{const mem=new Map();let q=Promise.resolve();
+  const hk=s=>{let h=0;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return 'ovai2:'+h;};
+  const ready=async()=>{try{if(typeof AIcap==='undefined')return false;const s=await AIcap.get();if(!s)return false;if(AIcap.status().lastOk)return true;return (await AIcap.perm())==='granted';}catch(e){return false;}};
+  function ask(title,facts,base){const k=hk(title+'|'+base+'|'+facts);
+    if(mem.has(k))return mem.get(k);
+    try{const v=sessionStorage.getItem(k);if(v){const p=Promise.resolve(v);mem.set(k,p);return p;}}catch(e){}
+    const p=q.catch(()=>null).then(async()=>{if(!(await ready()))return null;
+      const prompt='Bạn viết nhận định nhanh cho một biểu đồ trên dashboard điều hành doanh thu bán lẻ bảo hiểm BIC. Người đọc là giám đốc, đọc lướt.\n'+
+        'Yêu cầu: đúng MỘT câu tiếng Việt, tối đa 16 từ, nói điều quan trọng nhất cần biết ở biểu đồ này và điều cần chú ý. Chỉ dùng số có trong dữ liệu dưới đây, giữ nguyên cách viết số. Không mở đầu bằng "Biểu đồ". Không markdown, không ngoặc kép. Chỉ trả về câu đó.\n'+
+        'Tên biểu đồ: '+title+'\nNhận định tính sẵn: '+base+'\nChữ và số đang hiện trên thẻ: '+facts;
+      const r=await aiText([{role:'user',content:prompt}],{cache:true,modelTier:'default'});
+      let t=String(r&&r.text||'').replace(/[*_`#>"“”]/g,'').replace(/\s+/g,' ').trim();
+      const m=/^(.+?[.!?])(\s|$)/.exec(t);if(m)t=m[1];
+      if(!t||t.length>240)return null;try{sessionStorage.setItem(k,t);}catch(e){}return t;}).catch(()=>null);
+    q=p;mem.set(k,p);return p;}
+  return {ask};})();
+function OvIns({children}){
+  const ref=useRef(null),sig=useRef(''),tm=useRef(0),[ai,setAi]=useState(null),[base,setBase]=useState('');
+  useEffect(()=>()=>{sig.current='#';clearTimeout(tm.current);},[]);
+  useEffect(()=>{const el=ref.current;if(!el)return;const bEl=el.querySelector('.kk-ai-base');const b=(bEl?bEl.textContent:'').replace(/\s+/g,' ').trim();
+    if(b===sig.current)return;sig.current=b;setBase(b);setAi(null);clearTimeout(tm.current);
+    tm.current=setTimeout(()=>{if(sig.current!==b)return;const card=el.closest('section');if(!card)return;const h=card.querySelector('h2');
+      const body=card.querySelector('.card-b')||card;let f='';
+      try{const c=body.cloneNode(true);c.querySelectorAll('.ov-ins,.kk-mc,svg,button[aria-pressed="false"]').forEach(n=>n.remove());f=(c.textContent||'').replace(/\s+/g,' ').trim().slice(0,1600);}catch(e){}
+      ovAI.ask(h?h.textContent.trim():'',f,b).then(v=>{if(v&&sig.current===b)setAi(v);});},800);});
+  return html`<p class=${'ov-ins kk-ai'+(ai?' on':'')} ref=${ref} title=${ai||base}><span class="kk-ai-mk" aria-hidden="true">!</span><span class="kk-ai-t">${ai?html`<span key="ai">${ai}</span>`:null}<span class="kk-ai-base" hidden=${!!ai}>${children}</span></span>${ai?html`<span class="kk-ai-tag" ...${ovTipP(()=>({t:'Nhận định do Claude viết',rows:[],note:'Viết từ số đang hiện trên thẻ, qua tài khoản Claude của người xem. Câu tính sẵn: '+base}))}>AI</span>`:null}</p>`;
+}
 
 /* ---------- 6 ô chỉ số ---------- */
 function OvKpis({M,A}){
@@ -84,7 +119,7 @@ function OvKpis({M,A}){
   return html`<section class="ov-kpis" aria-label="Chỉ số chính">
     ${tile('', 'Doanh thu tháng '+Mo+'/'+Y+part, mS(T.a),
       html`${T.a5?html`<i class="ov-k5"><em class="d1" style=${{width:clamp((T.a-T.a5)/T.a*100,0,100)+'%'}}></em><em class="d5" style=${{width:clamp(T.a5/T.a*100,0,100)+'%'}}></em></i>`:null}${chip(gM)}`,
-      ()=>({t:'Doanh thu tháng '+Mo+'/'+Y+part,rows:[T.a5?['DTPS',mS(T.a-T.a5),'','#006B68']:null,T.a5?['005 (tạm tính)',mS(T.a5),'','#8FD0C8']:null,['Cùng kỳ năm trước',mS(T.ly)],['Tăng trưởng',gPct(gM),gM>=0?'up':'dn']]}))}
+      ()=>({t:'Doanh thu tháng '+Mo+'/'+Y+part,rows:[T.a5?['DTPS',mS(T.a-T.a5),'','#0D746E']:null,T.a5?['005 (tạm tính)',mS(T.a5),'','#8FD0C8']:null,['Cùng kỳ năm trước',mS(T.ly)],['Tăng trưởng',gPct(gM),gM>=0?'up':'dn']]}))}
     ${tile('', 'Lũy kế năm '+Y+part, mS(T.ytd), chip(gY),
       ()=>({t:'Lũy kế từ 1/1'+part,rows:[['Thực hiện',mS(T.ytd)],['Cùng kỳ lũy kế',mS(T.lyY)],['Chênh lệch',(T.ytd>=T.lyY?'+':MINUS)+mS(Math.abs(T.ytd-T.lyY)),T.ytd>=T.lyY?'up':'dn']]}))}
     ${tile(lv(rM),'Hoàn thành '+kh+' tháng '+Mo, rM==null?'—':pct(rM), bar(rM),
@@ -96,13 +131,88 @@ function OvKpis({M,A}){
     ${tile('ov-k-co','CTTV đạt '+kh+' lũy kế', html`${b1.length}<small> / ${cos.length}</small>`,
       html`<i class="ov-k-st"><em class="s1" style=${{flex:b1.length}}></em><em class="s2" style=${{flex:b2.length}}></em><em class="s3" style=${{flex:b3.length}}></em></i>
         <span class="ov-k-bk"><span><i class="s1"></i><b>${b1.length}</b> ≥100%</span><span><i class="s2"></i><b>${b2.length}</b> 80–100%</span><span><i class="s3"></i><b>${b3.length}</b> dưới 80%</span></span>`,
-      ()=>({t:'CTTV theo mức hoàn thành '+kh+' lũy kế',rows:[['Đạt từ 100%',b1.length+' CTTV','up','#23A05B'],['Từ 80% đến dưới 100%',b2.length+' CTTV','','#F5B300'],['Dưới 80%',b3.length+' CTTV','dn','#CC2B2B']],
+      ()=>({t:'CTTV theo mức hoàn thành '+kh+' lũy kế',rows:[['Đạt từ 100%',b1.length+' CTTV','up','#0D746E'],['Từ 80% đến dưới 100%',b2.length+' CTTV','','#FFA600'],['Dưới 80%',b3.length+' CTTV','dn','#C8324A']],
         note:b3.length?'Dưới 80%: '+names(b3):b1.length?'Đạt: '+names(b1.slice().sort((a,b)=>b.r-a.r)):null}))}
   </section>`;
 }
 
-/* ---------- Tỷ trọng doanh thu (donut) ---------- */
+/* v51 · Bảng màu đậm hơn cho toàn bộ biểu đồ Tổng quan (Nguyen 12/12: "nhìn quá nhạt"). Mọi màu nền đạt tối thiểu 3:1 với nền trắng. */
+OV_PAL.splice(0,OV_PAL.length,'#00605C','#B87400','#16305A','#C2410C','#0E7490','#6D4BB0','#7C5A3A');
+Object.assign(OV_C,{dk:'#064A2C',gr:'#178A4A',yl:'#E0A000',or:'#D9620B',rd:'#B71F1F',ne:'#8A9C98',on:'#5E8F89',te:'#00605C',lo:'#D98E00'});
+/* v58 · Nút "i" (Cách đọc, ngắn gọn) ở góc phải trên mọi biểu đồ. Gắn theo id tiêu đề thẻ. */
+const OV_INFO={
+  'h-pz':[['Cột','Doanh thu từng ngày'],['Thiếu, vượt','Dự báo cuối tháng so kế hoạch']],
+  'h-gw':[['Số','% tăng so cùng kỳ'],['Dưới 0','Đang giảm']],
+  'h-gwd':[['Số','% tăng so cùng kỳ'],['Dưới 0','Đang giảm']],
+  'h-ovgap':[['Thanh','Đã làm so kế hoạch'],['Vạch','Mức cần đạt tới hôm nay'],['Cần mỗi ngày','Để đủ kế hoạch']],
+  'h-ovh':[['Ô','Một CTTV, xếp theo cụm'],['Màu','Xem thang màu phía trên'],['Bấm ô','Mở CTTV']],
+  'h-ovtr':[['Ô','Một ngày'],['Màu đậm','Doanh thu cao']],
+  'h-ovs':[['Vòng','Tỷ trọng từng mục'],['Bấm 1 lần','Xem số'],['Bấm 2 lần','Lọc cả trang']],
+  'h-ovm':[['Số lớn','Tổng kỳ đang chọn'],['%','So kỳ liền trước'],['Nét đứt cam','Kỳ liền trước']],
+  'h-ovt':[['Số lớn','Tổng 30, 90 hoặc 365 ngày gần nhất'],['%','So cùng số ngày liền trước'],['Nét đứt cam','Kỳ liền trước']],
+  'h-ovc':[['Cột','% hoàn thành kế hoạch'],['Nét đứt','Mức hệ thống'],['Bấm cột','Lọc theo mục đó']],
+  'h-ovg':[['Cột','% tăng so cùng kỳ'],['Đỏ','Đang giảm'],['Bấm cột','Lọc theo mục đó']]
+};
+(function(){
+  const add=()=>{for(const id in OV_INFO){const h=document.getElementById(id);if(!h)continue;const hd=h.closest('header');if(!hd||hd.querySelector(':scope > .kk-info'))continue;
+    const b=document.createElement('button');b.type='button';b.className='kk-info';b.textContent='i';b.setAttribute('aria-label','Cách đọc: '+h.textContent.trim());
+    const c=()=>({t:'Cách đọc',rows:OV_INFO[id]});
+    b.addEventListener('mouseenter',e=>ovTipShow(e,c()));b.addEventListener('mousemove',ovTipMove);b.addEventListener('mouseleave',ovTipHide);
+    b.addEventListener('focus',e=>ovTipShow(e,c()));b.addEventListener('blur',ovTipHide);b.addEventListener('click',e=>ovTipShow(e,c()));
+    hd.appendChild(b);}};
+  let t=0;const mo=new MutationObserver(()=>{if(t)return;t=requestAnimationFrame(()=>{t=0;try{add();}catch(e){}});});
+  try{add();mo.observe(document.getElementById('root')||document.body,{childList:true,subtree:true});}catch(e){}
+})();
+/* ---------- Tỷ trọng doanh thu: vòng xoay kiểu Kokonut spending-ring ---------- */
 function OvShare({M,A,flt,setFlt}){
+  const [bs,setBs]=useState('ytd'),[dim,setDim]=useState('p'),[sel,setSel]=useState(0);
+  const rows=[...A.dims[dim].values()].map(g=>({k:g.k,v:bs==='ytd'?g.ytd:g.a})).filter(r=>r.v>0).sort((a,b)=>b.v-a.v);
+  const top=rows.slice(0,6),rest=rows.slice(6).reduce((s,r)=>s+r.v,0);if(rest>0)top.push({k:'__',v:rest,n:rows.length-6});
+  const tot=top.reduce((s,r)=>s+r.v,0);
+  const C=120,R=90,SW=22,GAP=top.length>1?2.4:0;
+  let at=0;const arcs=top.map((r,i)=>{const sw=r.v/tot*360,s={from:at,to:at+sw,mid:at+sw/2};at+=sw;return {...s,c:r.k==='__'?OV_PAL[OV_PAL.length-1]:OV_PAL[i%(OV_PAL.length-1)],r};});
+  const pol=(deg)=>{const a=deg*Math.PI/180;return (C+R*Math.sin(a)).toFixed(2)+' '+(C-R*Math.cos(a)).toFixed(2);};
+  const arcD=(f,t)=>t-f>=359.5?`M${C} ${C-R}A${R} ${R} 0 1 1 ${C-0.01} ${C-R}`:`M${pol(f)}A${R} ${R} 0 ${t-f>180?1:0} 1 ${pol(t)}`;
+  const nm=r=>r.k==='__'?'Khác ('+r.n+')':ovName(M,dim,r.k);
+  const pick=k=>{if(k==='__')return;if(dim==='cl')setFlt({...flt,cluster:flt.cluster===k?'':k,company:''});else if(dim==='co')setFlt({...flt,company:flt.company===k?'':k});else if(dim==='p')setFlt({...flt,product:flt.product===k?'':k});else setFlt({...flt,channel:flt.channel===k?'':k});};
+  const active=dim==='cl'?flt.cluster:dim==='co'?flt.company:dim==='p'?flt.product:flt.channel;
+  const tip=r=>()=>({t:nm(r),rows:[['Doanh thu',mS(r.v)],['Tỷ trọng',pct(r.v/tot*100)]],note:r.k==='__'?null:(active===r.k?'Đang lọc cả trang theo mục này. Bấm lần nữa để bỏ lọc.':'Bấm để xoay tới, bấm lần nữa để lọc cả trang.')});
+  const key=dim+'|'+bs;
+  useEffect(()=>{setSel(0);},[key]);
+  const si=arcs.length?Math.min(sel,arcs.length-1):0,cur=arcs[si];
+  const rot=useRef({a:0,k:''});
+  if(cur){const goal=-cur.mid,w=((((goal-rot.current.a+180)%360)+360)%360)-180;rot.current.a=rot.current.k!==key?goal:rot.current.a+w;rot.current.k=key;}
+  const choose=i=>{if(i===si)pick(arcs[i].r.k);else setSel(i);};
+  const onKey=e=>{const n=arcs.length;if(!n)return;const st={ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1}[e.key];let nx=null;
+    if(st)nx=(si+st+n)%n;else if(e.key==='Home')nx=0;else if(e.key==='End')nx=n-1;else if(e.key==='Enter'||e.key===' '){e.preventDefault();pick(cur.r.k);return;}
+    if(nx!=null){e.preventDefault();setSel(nx);}};
+  const t1=top[0],t2=top[1];
+  return html`<section class="card ov-card" aria-labelledby="h-ovs"><header class="card-h"><h2 id="h-ovs">Tỷ trọng doanh thu</h2>
+      <div class="card-r"><${OvSeg} v=${bs} set=${setBs} opts=${[['ytd','Lũy kế năm'],['m','Tháng '+M.syn.Mo]]} label="Kỳ" /></div></header>
+    <div class="card-b">${t1&&tot>0?html`<${OvIns}><b>${nm(t1)}</b> chiếm <b>${pct(t1.v/tot*100,0)}</b>${t2?html`, cùng <b>${nm(t2)}</b> là <b>${pct((t1.v+t2.v)/tot*100,0)}</b> doanh thu`:null}.<//>`:null}
+      <div class="ov-tb"><${OvSeg} body=${1} v=${dim} set=${setDim} opts=${[['cl','Cụm'],['co','CTTV'],['p','Sản phẩm'],['ch','Kênh bán']]} label="Chiều" /></div>
+      <div class="ov-donut kk">${tot>0&&cur?html`<div class="kk-sr-w">
+          <div class="kk-sr-top"><span>${bs==='ytd'?'Lũy kế năm':'Tháng '+M.syn.Mo}</span><b>${mS(tot)}</b></div>
+          <div class="kk-sr" role="slider" tabIndex="0" aria-label="Tỷ trọng doanh thu. Dùng phím mũi tên để xoay vòng, Enter để lọc cả trang." aria-valuemin="1" aria-valuemax=${arcs.length} aria-valuenow=${si+1} aria-valuetext=${nm(cur.r)+', '+mS(cur.r.v)+', '+pct(cur.r.v/tot*100,0)} onKeyDown=${onKey}>
+            <svg viewBox="0 0 240 240" aria-hidden="true">
+              <g key=${key} class="kk-sr-g" style=${{transform:'rotate('+rot.current.a.toFixed(3)+'deg)'}}>
+                ${arcs.map((a,i)=>html`<path key=${a.r.k} class=${'sl'+(i===si?'':' off')} d=${arcD(a.from+GAP/2,a.to-GAP/2)} stroke=${a.c} strokeWidth=${i===si?SW+8:SW} onClick=${()=>choose(i)} ...${ovTipP(tip(a.r))}></path>`)}
+              </g>
+              <path class="kk-sr-mk" d="M115 2 L125 2 L120 8 Z"></path>
+            </svg>
+            <div class="kk-sr-c" key=${key+'|'+si}>
+              <p class="n"><i style=${{background:cur.c}}></i><span>${nm(cur.r)}</span></p>
+              <p class="v">${mS(cur.r.v)}</p>
+              <p class="s">${pct(cur.r.v/tot*100,0)} tổng</p>
+              ${cur.r.k==='__'?null:html`<p class="h">${active===cur.r.k?'Đang lọc cả trang':'Bấm lần nữa để lọc'}</p>`}
+            </div>
+          </div></div>
+        <ul class="ov-lg kk">${arcs.map((a,i)=>html`<li key=${a.r.k}><button type="button" aria-pressed=${i===si?'true':'false'} class=${active===a.r.k?'flt':''} onClick=${()=>choose(i)} ...${ovTipP(tip(a.r))}><i style=${{background:a.c}}></i><span>${nm(a.r)}</span><b>${pct(a.r.v/tot*100,0)}</b></button></li>`)}</ul>`
+        :html`<p class="ov-empty">Chưa có doanh thu.</p>`}</div></div></section>`;
+}
+
+/* Bản vòng tròn cũ, giữ lại để đối chiếu, không còn dùng */
+function OvShareOld({M,A,flt,setFlt}){
   const [bs,setBs]=useState('ytd'),[dim,setDim]=useState('p');
   const rows=[...A.dims[dim].values()].map(g=>({k:g.k,v:bs==='ytd'?g.ytd:g.a})).filter(r=>r.v>0).sort((a,b)=>b.v-a.v);
   const top=rows.slice(0,6),rest=rows.slice(6).reduce((s,r)=>s+r.v,0);if(rest>0)top.push({k:'__',v:rest,n:rows.length-6});
@@ -112,7 +222,7 @@ function OvShare({M,A,flt,setFlt}){
     const p=(rr,a)=>(cx+rr*Math.cos(a)).toFixed(2)+','+(cy+rr*Math.sin(a)).toFixed(2);
     const d=top.length===1?`M${cx-R},${cy}a${R},${R} 0 1,0 ${2*R},0a${R},${R} 0 1,0 ${-2*R},0M${cx-r0},${cy}a${r0},${r0} 0 1,1 ${2*r0},0a${r0},${r0} 0 1,1 ${-2*r0},0`
       :`M${p(R,a0)}A${R},${R} 0 ${big} 1 ${p(R,a1)}L${p(r0,a1)}A${r0},${r0} 0 ${big} 0 ${p(r0,a0)}Z`;
-    return {d,c:r.k==='__'?'#B9C3C1':OV_PAL[i%OV_PAL.length],r};});
+    return {d,c:r.k==='__'?'#C5CECD':OV_PAL[i%(OV_PAL.length-1)],r};});
   const nm=r=>r.k==='__'?'Khác ('+r.n+')':ovName(M,dim,r.k);
   const pick=k=>{if(k==='__')return;if(dim==='cl')setFlt({...flt,cluster:flt.cluster===k?'':k,company:''});else if(dim==='co')setFlt({...flt,company:flt.company===k?'':k});else if(dim==='p')setFlt({...flt,product:flt.product===k?'':k});else setFlt({...flt,channel:flt.channel===k?'':k});};
   const tip=r=>()=>({t:nm(r),rows:[['Doanh thu',mS(r.v)],['Tỷ trọng',pct(r.v/tot*100)]]});
@@ -140,20 +250,20 @@ function OvBars({rows,refV,refLab,fmt,col,onPick,kind}){
       ${rows.map((r,i)=>{const y=4+i*rh,x0=bx(Math.max(mn,Math.min(0,mx))),x1=bx(r.v);return html`<g key=${r.k} class="ov-bar" onClick=${()=>onPick&&onPick(r.k)} role="button" tabIndex="0" aria-label=${r.label+': '+fmt(r.v)} ...${tp(r)}>
         <rect x=${LW-100} y=${y} width=${cw} height=${rh} fill="transparent"/>
         <text x=${LW-6} y=${y+16} text-anchor="end" class="ov-bl">${r.label.length>14?r.label.slice(0,13)+'…':r.label}</text>
-        <rect class="b" x=${Math.min(x0,x1)} y=${y+4} width=${Math.max(1,Math.abs(x1-x0))} height=${rh-8} rx="3" fill=${col(r.v)}/>
+        <rect class="b" x=${Math.min(x0,x1)} y=${y+4} width=${Math.max(1,Math.abs(x1-x0))} height=${rh-8} rx=${Math.min(8,(rh-8)/2)} fill=${col(r.v)}/>
         <text x=${LW+BW+VW} y=${y+16} text-anchor="end" class="ov-bv">${fmt(r.v)}</text></g>`;})}
       ${refV!=null?html`<line x1=${bx(refV)} x2=${bx(refV)} y1="0" y2=${H} class="ov-ref"/>`:null}</svg></div>`;
   }
   let hi=Math.max(0,...vals),lo=Math.min(0,...vals);if(kind==='pct')lo=0;
   const pad=(hi-lo)*0.14||10;hi+=pad;if(lo<0)lo-=pad*0.6;
-  const rot=n*64>cw,slot=Math.max(rot?26:40,(cw-40)/n),W=Math.max(cw,Math.round(slot*n+40)),bw=Math.min(56,slot*0.62),H=rot?300:240,top=22,bot=rot?92:28,ih=H-top-bot;
+  const rot=n*64>cw,slot=Math.max(rot?26:40,(cw-40)/n),W=Math.max(cw,Math.round(slot*n+40)),bw=Math.min(56,slot*0.62),H=rot?310:256,top=34,bot=rot?92:28,ih=H-top-bot;
   const y=v=>top+(hi-v)/(hi-lo)*ih,x=i=>28+i*((W-40)/n)+((W-40)/n-bw)/2;
   return html`<div class="ov-bars" ref=${ref}><svg viewBox=${'0 0 '+W+' '+H} width=${W} height=${H} role="img" aria-label=${refLab}>
-    <line x1="20" x2=${W-8} y1=${y(0)} y2=${y(0)} class="ov-ax"/>
+    ${[0,1,2,3,4].map(k=>html`<line key=${'g'+k} x1="20" x2=${W-8} y1=${top+ih*k/4} y2=${top+ih*k/4} class="kk-grid"/>`)}<line x1="20" x2=${W-8} y1=${y(0)} y2=${y(0)} class="ov-ax"/>
     ${rows.map((r,i)=>{const y0=y(0),yv=y(r.v),h=Math.abs(yv-y0);return html`<g key=${r.k} class="ov-bar" onClick=${()=>onPick&&onPick(r.k)} role="button" tabIndex="0" aria-label=${r.label+': '+fmt(r.v)} ...${tp(r)}>
       <rect x=${x(i)-(slot-bw)/2} y=${top} width=${slot} height=${ih+bot} fill="transparent"/>
-      <rect class="b" x=${x(i)} y=${Math.min(yv,y0)} width=${bw} height=${Math.max(1,h)} rx="3" fill=${col(r.v)}/>
-      <text x=${x(i)+bw/2} y=${r.v>=0?yv-6:yv+14} text-anchor="middle" class="ov-bv">${fmt(r.v)}</text>
+      <rect class="b" x=${x(i)} y=${Math.min(yv,y0)} width=${bw} height=${Math.max(1,h)} rx=${Math.min(8,bw/2,Math.max(1,h)/2)} fill=${col(r.v)}/>
+      <text x=${x(i)+bw/2} y=${r.v>=0?yv-12:yv+22} text-anchor="middle" class="ov-bv">${fmt(r.v)}</text>
       ${rot?html`<text transform=${`translate(${x(i)+bw/2},${y(Math.min(0,lo))+12}) rotate(-45)`} text-anchor="end" class="ov-bl">${r.label}</text>`
         :html`<text x=${x(i)+bw/2} y=${H-10} text-anchor="middle" class="ov-bl">${r.label}</text>`}</g>`;})}
     ${refV!=null?html`<line x1="20" x2=${W-8} y1=${y(refV)} y2=${y(refV)} class="ov-ref"/><text x=${W-10} y=${y(refV)-6} text-anchor="end" class="ov-reft">${refLab}</text>`:null}
@@ -164,8 +274,8 @@ function ovPickFn(M,flt,setFlt,onOpen,dim){
 }
 const ovDimWord={cl:'cụm',co:'CTTV',p:'sản phẩm',ch:'kênh'};
 const ovList=l=>l.map((r,i)=>html`${i?', ':''}<b>${r.label}</b> ${r.f}`);
-function OvCompletion({M,A,flt,setFlt,onOpen}){
-  const [bs,setBs]=useState('lk'),[dim,setDim]=useState('cl');const kh=ovKh();
+function OvCompletion({M,A,flt,setFlt,onOpen,dim0}){
+  const [bs,setBs]=useState('lk'),[dim,setDim]=useState(dim0||'cl');const kh=ovKh();
   const T=A.T,sys=bs==='lk'?ovR(T.ytd,T.pY):ovR(T.ytd,T.pYr);
   const rows=[...A.dims[dim].values()].filter(g=>g.k!==BICIngest.NA_CO).map(g=>{const p=bs==='lk'?g.pY:g.pYr;return {k:g.k,v:ovR(g.ytd,p),label:ovName(M,dim,g.k),
     tip:[['Thực hiện',mS(g.ytd)],[kh+(bs==='lk'?' lũy kế':' năm'),mS(p)]]};}).filter(r=>r.v!=null).sort((a,b)=>b.v-a.v);
@@ -178,8 +288,8 @@ function OvCompletion({M,A,flt,setFlt,onOpen}){
       <${OvBars} rows=${rows} refV=${sys} refLab=${'Hệ thống '+(sys==null?'—':pct(sys))} fmt=${v=>pct(v)} kind="pct"
         col=${v=>sys!=null&&v>=sys?OV_C.te:OV_C.lo} onPick=${ovPickFn(M,flt,setFlt,onOpen,dim)} /></div></section>`;
 }
-function OvGrowth({M,A,flt,setFlt,onOpen}){
-  const [bs,setBs]=useState('lk'),[dim,setDim]=useState('cl');
+function OvGrowth({M,A,flt,setFlt,onOpen,dim0}){
+  const [bs,setBs]=useState('lk'),[dim,setDim]=useState(dim0||'cl');
   const T=A.T,sys=bs==='lk'?ovG(T.ytd,T.lyY):ovG(T.a,T.ly);
   const rows=[...A.dims[dim].values()].filter(g=>g.k!==BICIngest.NA_CO).map(g=>{const a=bs==='lk'?g.ytd:g.a,b=bs==='lk'?g.lyY:g.ly;return {k:g.k,v:ovG(a,b),label:ovName(M,dim,g.k),tip:[['Kỳ này',mS(a)],['Cùng kỳ',mS(b)]]};})
     .filter(r=>r.v!=null&&isFinite(r.v)).sort((a,b)=>b.v-a.v);
@@ -275,19 +385,29 @@ function OvHeat({M,A,pred,onOpen}){
   const D=useMemo(()=>ovCoData(M,A,TJ),[M,A,TJ]);
   const [ref,w]=ovUseW(1100);const H=w<640?Math.round(w*1.8):Math.round(clamp(w*0.43,380,560));
   const lay=useMemo(()=>ovHeatLayout(D.byCl,M.clusterIds,w,H),[D,w,H,M]);
-  const lv=d=>vw==='tong'?d.tong:vw==='lk'||vw==='nam'?ovLvKh(d[vw]):vw==='ck'?ovLvG(d.ck):d.qd==='tot'?'dk':d.qd==='xau'?'rd':d.qd==='na'?'ne':'on';
-  const val=d=>vw==='lk'?(d.lk==null?'—':pct(d.lk,0)):vw==='nam'?(d.nam==null?'—':pct(d.nam,0)):vw==='ck'?gPct(d.ck,0):vw==='tong'?(d.fc!=null?pct(d.fc,0):d.lk==null?'—':pct(d.lk,0))
+  const fnsOf=vw=>{
+    const lv=d=>vw==='tong'?d.tong:vw==='lk'||vw==='nam'?ovLvKh(d[vw]):vw==='ck'?ovLvG(d.ck):d.qd==='tot'?'dk':d.qd==='xau'?'rd':d.qd==='na'?'ne':'on';
+    const val=d=>vw==='lk'?(d.lk==null?'—':pct(d.lk,0)):vw==='nam'?(d.nam==null?'—':pct(d.nam,0)):vw==='ck'?gPct(d.ck,0):vw==='tong'?(d.fc!=null?pct(d.fc,0):d.lk==null?'—':pct(d.lk,0))
     :d.qd==='tot'?'Tốt lên':d.qd==='xau'?'Xấu đi':d.qd==='na'?'—':'Ổn';
-  const clVal=cl=>{const g=A.dims.cl.get(cl),list=D.byCl.get(cl)||[];if(!g)return '';
+    const clVal=cl=>{const g=A.dims.cl.get(cl),list=D.byCl.get(cl)||[];if(!g)return '';
     if(vw==='lk')return pct(ovR(g.ytd,g.pY),1);if(vw==='nam')return pct(ovR(g.ytd,g.pYr),1);if(vw==='ck')return gPct(ovG(g.ytd,g.lyY));
     if(vw==='qd'){const x=list.filter(d=>d.qd==='xau').length;return x?x+' xấu đi':'ổn';}
     return D.fcF!=null&&g.pmF>0?'dự báo '+pct(ovFc(g,D.fcF)/g.pmF*100,0):'';};
+    return {lv,val,clVal};};
+  const {lv,val,clVal}=fnsOf(vw);
+  /* v61 · Phân nhóm CTTV cần chú ý (Nguyen 13/12): theo % KH phân khai lũy kế và quỹ đạo 10 tuần */
+  const flagOf=d=>{if(d.lk==null||(d.qd!=='xau'&&d.qd!=='tot'))return null;
+    if(d.qd==='xau'&&d.nam!=null&&d.nam>=100)return {k:'warn',t:'Đã đủ '+kh+' năm nhưng quỹ đạo 10 tuần giảm'};
+    if(d.qd==='xau'&&d.lk>=100)return {k:'note',t:'Theo kịp tiến độ nhưng quỹ đạo giảm'};
+    if(d.qd==='tot'&&d.lk<100)return {k:'up',t:'Chưa theo kịp tiến độ nhưng quỹ đạo đi lên'};
+    if(d.qd==='xau'&&d.lk<100)return {k:'bad',t:'Chưa theo kịp tiến độ và quỹ đạo xấu đi'};return null;};
+  const FG=vw==='lk'?(()=>{const g={warn:[],note:[],up:[],bad:[]};for(const d of D.co){const f=flagOf(d);if(f)g[f.k].push(d);}return g;})():null;
   const qdTxt=d=>d.qd==='xau'?'Xấu đi':d.qd==='tot'?'Tốt lên':d.qd==='na'?'Chưa đủ số':'Ổn';
   const tip=d=>()=>({t:d.name+' · '+clusterLabel(d.cl),rows:[
     ['% '+kh+' phân khai (lũy kế)',d.lk==null?'—':pct(d.lk),'',OV_C[ovLvKh(d.lk)]],['% '+kh+' năm',d.nam==null?'—':pct(d.nam)],
     ['Tăng trưởng lũy kế svck',gPct(d.ck),d.ck>=0?'up':'dn'],['Dự báo tháng '+S.Mo+' / '+kh,d.fc==null?'—':pct(d.fc)],
     ['So trung vị cụm',d.nh==null?'—':ovSgn(d.nh)+' điểm',d.nh>=0?'up':'dn'],['Quỹ đạo 10 tuần',qdTxt(d)+(d.t&&d.qd!=='on'&&d.qd!=='na'?' ('+d.t.why+')':''),d.qd==='xau'?'dn':d.qd==='tot'?'up':''],
-    ['Doanh thu lũy kế',mS(d.ytd)],[kh+' lũy kế',mS(d.pY)]],
+    ['Doanh thu lũy kế',mS(d.ytd)],[kh+' lũy kế',mS(d.pY)],flagOf(d)?['❗ Cần chú ý',flagOf(d).t,'dn']:null].filter(Boolean),
     note:(REAL?'Quỹ đạo tính trên Xe cơ giới. ':'')+'Bấm để mở trang CTTV.'});
   const click=d=>{if(ptr.current==='touch'&&sel!==d.k){setSel(d.k);return;}onOpen(d.k);};
   const LG={lk:[['dk','≥110%'],['gr','100–110%'],['yl','90–100%'],['rd','<90%']],nam:[['dk','≥110%'],['gr','100–110%'],['yl','90–100%'],['rd','<90%']],
@@ -304,9 +424,12 @@ function OvHeat({M,A,pred,onOpen}){
     else{const g=co.filter(d=>d.tong==='gr').length,r=co.filter(d=>d.tong==='rd');ins=html`<b>${g}/${n}</b> CTTV dự báo đạt ${kh} tháng với nhịp ổn. ${r.length?html`Cần chú ý: ${nm(r.slice(0,4))} dự báo hụt và đang xấu đi.`:'Không CTTV nào vừa hụt vừa xấu đi.'}`;}}
   return html`<section class="card ov-card ov-heat" aria-labelledby="h-ovh"><header class="card-h"><h2 id="h-ovh">Bản đồ nhiệt CTTV theo cụm</h2></header>
     <div class="card-b">${ins?html`<${OvIns}>${ins}<//>`:null}
-      <div class="ov-tb"><${OvSeg} body=${1} v=${vw} set=${setVw} opts=${OV_HV} label="Góc nhìn" />
-        <span class="ov-scale" aria-label="Thang màu">${LG.map(([l,t])=>html`<span key=${l}><i style=${{background:OV_C[l]}}></i>${t}</span>`)}</span></div>
-      <div class="ov-hm-w" ref=${ref}>${lay?html`<svg class="ov-hm" viewBox=${'0 0 '+w+' '+H} width=${w} height=${H} role="img" aria-label="Bản đồ nhiệt CTTV theo cụm" onPointerDown=${e=>{ptr.current=e.pointerType||'mouse';}}>
+      <div class="ov-tb"><span class="ov-scale" aria-label="Thang màu">${LG.map(([l,t])=>html`<span key=${l}><i style=${{background:OV_C[l]}}></i>${t}</span>`)}</span></div>
+      ${FG&&(FG.warn.length+FG.note.length+FG.up.length+FG.bad.length)?html`<div class="kk-fg">${[['warn','Đủ '+kh+' năm, quỹ đạo giảm',FG.warn,'Cảnh báo'],['note','Theo kịp tiến độ, quỹ đạo giảm',FG.note,'Ghi chú'],['up','Chưa theo kịp, quỹ đạo đi lên',FG.up,'Theo dõi'],['bad','Chưa theo kịp, quỹ đạo xấu đi',FG.bad,'Cần xử lý']].filter(r=>r[2].length).map(([k,t,l,tag])=>html`<div key=${k} class=${'kk-fg-r '+k}><span class="kk-fg-m">!</span><b>${t}</b><span class="kk-fg-tag">${tag}</span><span class="kk-fg-n">${l.map((d,i)=>html`${i?', ':''}<button type="button" onClick=${()=>onOpen(d.k)}>${d.name}</button>`)}</span></div>`)}</div>`:null}
+      <div class="ov-hm-w" ref=${ref}><${OvTabs} v=${vw} set=${setVw} opts=${OV_HV} label="Góc nhìn" cls="ov-hm-t" panels=${hv=>svgOf(hv)} /></div>
+    </div></section>`;
+  function svgOf(hv){const {lv,val,clVal}=fnsOf(hv),vw=hv;
+    return lay?html`<svg class="ov-hm" viewBox=${'0 0 '+w+' '+H} width=${w} height=${H} role="img" aria-label="Bản đồ nhiệt CTTV theo cụm" onPointerDown=${e=>{ptr.current=e.pointerType||'mouse';}}>
         ${lay.map(c=>{const cw=c.x1-c.x0;return html`<g key=${c.cl} class="ov-hc">
           <rect x=${c.x0} y=${c.y0} width=${cw} height=${c.y1-c.y0} rx="6" class="ov-hc-bg"/>
           <text x=${(c.x0+c.x1)/2} y=${c.y0+15} text-anchor="middle" class="ov-hc-t">${cw>130?clusterLabel(c.cl)+' · ':cw>70?clusterLabel(c.cl).replace('Cụm ','C')+' · ':''}<tspan class="v">${clVal(c.cl)}</tspan></text>
@@ -318,14 +441,15 @@ function OvHeat({M,A,pred,onOpen}){
               ${showN?html`<text x=${e.ct[0]} y=${e.ct[1]-(sp?22:fs*0.25)} text-anchor="middle" class="ov-cn" style=${{fontSize:fn+'px',fill:tc}}>${nmS}</text>`:null}
               ${show?html`<text x=${e.ct[0]} y=${sp?e.ct[1]-3:e.ct[1]+(showN?fs*0.95:fs*0.35)} text-anchor="middle" class="ov-cv" style=${{fontSize:fs+'px',fill:tc}}>${val(d)}</text>`:null}
               ${sp?html`<g transform=${`translate(${e.ct[0]-30},${e.ct[1]+5})`}><${OvSparkG} w=${d.t.w} col=${tc} /></g>`:null}</g>`;})}
-        </g>`;})}</svg>`:html`<p class="ov-empty">Chưa dựng được bản đồ.</p>`}</div>
-    </div></section>`;
+        </g>`;})}
+        ${hv==='lk'?html`<g class="kk-flags">${lay.flatMap(c=>c.cells).filter(e=>flagOf(e.d)).map(e=>{const s=Math.sqrt(e.area),top=Math.min(...e.poly.map(p=>p[1])),y=Math.max(top+13,e.ct[1]-Math.min(s*0.42,40));
+          return html`<g key=${'f'+e.d.k} class=${'kk-flag '+flagOf(e.d).k} transform=${`translate(${e.ct[0].toFixed(1)},${y.toFixed(1)})`}><circle r="10"/><text y="5" text-anchor="middle">!</text></g>`;})}</g>`:null}</svg>`:html`<p class="ov-empty">Chưa dựng được bản đồ.</p>`;}
 }
 function OvSparkG({w,col}){const mn=Math.min(...w),mx=Math.max(...w),yy=v=>16-((v-mn)/(mx-mn||1))*14,xx=i=>i*(60/9);
   return html`<polyline points=${[...w].map((v,i)=>xx(i).toFixed(1)+','+yy(v).toFixed(1)).join(' ')} fill="none" stroke=${col} stroke-width="1.6" stroke-linejoin="round" opacity=".9"/><circle cx="60" cy=${yy(w[9])} r="2.2" fill=${col}/>`;}
 
 /* ---------- Xu hướng doanh thu 3 năm: Ngày / Tuần / Tháng, so sánh năm hoặc liên tục ---------- */
-const OV_YC=['#A9B4B2','#3B6EA5','#006B68'];
+const OV_YC=['#B5C0BE','#7682DE','#0D746E'];
 function ovDaily(M,pred,prod){
   const O=M.ops,S=M.syn,out=new Map();   // khóa: Date.UTC của ngày, giá trị: doanh thu
   const last=Date.UTC(S.Y,S.Mo-1,S.asOfDefault);
@@ -394,9 +518,22 @@ function OvTrend({M,flt,inScope}){
     if(lst&&prv){const gg=ovG(lst[1],prv[1]);ins=html`<b>${lst[2]}</b> đạt <b>${mS(lst[1])}</b>, <b class=${gg>=0?'up':'dn'}>${gPct(gg)}</b> so cùng kỳ năm trước.`;}}
   else if(P.ser[0]&&P.ser[0].pts.length){const s=P.ser[0].pts.filter(p=>!p[3]);if(s.length){const top=s.reduce((a,b)=>b[1]>a[1]?b:a),lst=s[s.length-1];
     ins=html`Đỉnh: <b>${top[2]}</b> (${mS(top[1])}). Gần nhất: <b>${lst[2]}</b> (${mS(lst[1])}).`;}}
+  // v48 · Đầu thẻ kiểu Kokonut metric-card: số lớn của kỳ trọn gần nhất, đổi theo điểm đang rê chuột; đường năm nay có vùng nền chuyển màu
+  const mc=(()=>{const main=P.ser[P.ser.length-1];if(!main)return null;const sol=main.pts.filter(p=>!p[3]);
+    let p=null;if(hot){const r=hot.rows.find(r=>r.s===main);p=r?r.p:null;}if(!p)p=sol[sol.length-1];if(!p)return null;
+    let ref=null,refL='';
+    if(md==='yoy'&&P.ser.length>1){const ps=P.ser[P.ser.length-2],q=ps.pts.find(x=>x[0]===p[0]);if(q){ref=q[1];refL='so cùng kỳ '+ps.name;}}
+    else{const i=main.pts.indexOf(p);if(i>0){ref=main.pts[i-1][1];refL=g==='mo'?'so tháng trước':g==='wk'?'so tuần trước':'so ngày trước';}}
+    return {lab:p[2]+(p[3]?' · chưa trọn kỳ':''),v:p[1],gg:ref?ovG(p[1],ref):null,refL,hov:!!hot,k:main.name+'|'+p[0]};})();
+  const mcArea=(()=>{const s=P.ser[P.ser.length-1],sol=s?s.pts.filter(p=>!p[3]):[];if(sol.length<2)return null;
+    const b=yy(0).toFixed(1),d='M'+xx(sol[0][0]).toFixed(1)+','+b+'L'+sol.map(p=>xx(p[0]).toFixed(1)+','+yy(p[1]).toFixed(1)).join('L')+'L'+xx(sol[sol.length-1][0]).toFixed(1)+','+b+'Z';
+    return html`<defs><linearGradient id="kk-mc-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color=${s.col} stop-opacity=".24"/><stop offset="1" stop-color=${s.col} stop-opacity="0"/></linearGradient></defs><path d=${d} fill="url(#kk-mc-g)" class="kk-mc-area"/>`;})();
   return html`<section class="card ov-card" aria-labelledby="h-ovt"><header class="card-h"><h2 id="h-ovt">Xu hướng doanh thu ${S.Y-2}–${S.Y}</h2>
       <div class="card-r"><${OvSeg} v=${g} set=${setG} opts=${[['d','Ngày'],['wk','Tuần'],['mo','Tháng']]} label="Độ chi tiết" /></div></header>
-    <div class="card-b">${ins?html`<${OvIns}>${ins}<//>`:null}
+    <div class="card-b">${mc?html`<div class=${'kk-mc'+(mc.hov?' hov':'')} aria-live="polite">
+        <span class="kk-mc-l">${mc.hov?mc.lab:'Kỳ trọn gần nhất · '+mc.lab}</span>
+        <b class="kk-mc-v" key=${mc.k}>${mS(mc.v)}</b>
+        ${mc.gg!=null?html`<span class="kk-mc-d"><i class=${mc.gg>=0?'up':'dn'}>${mc.gg>=0?'▲':'▼'} ${gPct(mc.gg)}</i>${mc.refL}</span>`:null}</div>`:null}${ins?html`<${OvIns}>${ins}<//>`:null}
       <div class="ov-tb"><${OvSeg} body=${1} v=${md} set=${setMd} opts=${[['yoy','So sánh năm'],['cont','Liên tục']]} label="Cách xếp" />
       <${OvSeg} body=${1} v=${pr} set=${setPr} opts=${prods} label="Sản phẩm" />
       ${P.ser.length>1?html`<span class="ov-scale ov-yl">${P.ser.map(s=>html`<span key=${s.name}><i class="ln" style=${{background:s.col}}></i>${s.name}</span>`)}</span>`:null}</div>
@@ -404,6 +541,7 @@ function OvTrend({M,flt,inScope}){
         ${yt.map(v=>html`<g key=${v}><line x1=${L} x2=${W-R} y1=${yy(v)} y2=${yy(v)} class="ov-grid"/><text x=${L-6} y=${yy(v)+4} text-anchor="end" class="ov-bl">${nf(0,0).format(v/unit)}</text></g>`)}
         <text x=${L-6} y=${T-3} text-anchor="end" class="ov-bl">${uL}</text>
         ${P.ticks.map(([x,l])=>html`<text key=${x} x=${xx(x)} y=${H-8} text-anchor="middle" class="ov-bl">${l}</text>`)}
+        ${mcArea}
         ${P.ser.map(s=>{const sol=s.pts.filter(p=>!p[3]),pp=s.pts.find(p=>p[3]),lst=sol[sol.length-1],xy=p=>xx(p[0]).toFixed(1)+','+yy(p[1]).toFixed(1);
           return html`<g key=${s.name}><polyline class="ov-ln" points=${sol.map(xy).join(' ')} fill="none" stroke=${s.col} stroke-width=${s.w} stroke-linejoin="round"/>
             ${pp&&lst?html`<polyline points=${xy(lst)+' '+xy(pp)} fill="none" stroke=${s.col} stroke-width=${s.w} stroke-dasharray="4 4"/><circle cx=${xx(pp[0])} cy=${yy(pp[1])} r="4" fill="#fff" stroke=${s.col} stroke-width="2"/>`:null}</g>`;})}
@@ -417,13 +555,118 @@ function OvTrend({M,flt,inScope}){
 function OvTop({M,flt,inScope}){
   const pred=useMemo(()=>c=>matchPC(c,flt)&&inScope(M.coById.get(c.co)),[M,flt.product,flt.channel,flt.cluster,flt.company]);
   const A=useMemo(()=>ovAgg(M,pred),[M,pred]);
-  return html`<${OvKpis} M=${M} A=${A} />`;
+  return html`<${OvKpis} M=${M} A=${A} /><${OvGap} M=${M} A=${A} />`;
 }
-function OvBottom({M,flt,setFlt,onOpen,inScope}){
+/* v66 · Tầng CTTV: cùng bộ thẻ Tổng quan cho một CTTV (mặc định CTTV doanh thu lớn nhất trong phạm vi), chi tiết theo sản phẩm. */
+function OvCoLevel({M,flt,setFlt,ct,onOpen,asOf,setAsOf,sliceTxt}){
+  const list=useMemo(()=>M.companies.filter(c=>!flt.cluster||c.cl===flt.cluster).sort((a,b)=>((ct.get(b.id)||{}).v||0)-((ct.get(a.id)||{}).v||0)),[M,ct,flt.cluster]);
+  const [pick,setPick]=useState('');
+  const co=flt.company||(list.some(c=>c.id===pick)?pick:(list[0]||{}).id);
+  if(!co||!M.coById.has(co))return null;
+  const C=M.coById.get(co),f2={...flt,cluster:C.cl,company:co},isc=c=>c.id===co;
+  return html`<div class="kk-lvl"><p class="kk-lvl-h">Bộ thẻ theo CTTV · <b>${C.name}</b> · ${clusterLabel(C.cl)}</p>
+    <div class="kk-pick kk-pick-co"><label>Chọn CTTV <select value=${co} onChange=${e=>{if(flt.company)setFlt({...flt,company:e.target.value});else setPick(e.target.value);}}>${list.map(c=>html`<option key=${c.id} value=${c.id}>${c.name}</option>`)}</select></label>
+      <button type="button" onClick=${()=>onOpen(co)}>Mở trang chi tiết</button></div></div>
+    <${OvTop} M=${M} flt=${f2} inScope=${isc} />
+    <div class="boards"><${PaceBoard} M=${M} flt=${f2} setFlt=${setFlt} D=${asOf} setD=${setAsOf} onOpen=${onOpen} inScope=${isc} scopeName=${C.name+sliceTxt} /></div>
+    <${OvBottom} M=${M} flt=${f2} setFlt=${setFlt} onOpen=${onOpen} inScope=${isc} lvl="co" key=${'co'+co} />`;
+}
+function OvBottom({M,flt,setFlt,onOpen,inScope,lvl}){
+  const dim0=lvl==='cl'?'co':lvl==='co'?'p':'cl';
   const pred=useMemo(()=>c=>matchPC(c,flt)&&inScope(M.coById.get(c.co)),[M,flt.product,flt.channel,flt.cluster,flt.company]);
   const A=useMemo(()=>ovAgg(M,pred),[M,pred]);
-  return html`<${OvHeat} M=${M} A=${A} pred=${pred} onOpen=${onOpen} />
-    <div class="ov-row"><${OvShare} M=${M} A=${A} flt=${flt} setFlt=${setFlt} /><${OvTrend} M=${M} flt=${flt} inScope=${inScope} /></div>
-    <${OvCompletion} M=${M} A=${A} flt=${flt} setFlt=${setFlt} onOpen=${onOpen} />
-    <${OvGrowth} M=${M} A=${A} flt=${flt} setFlt=${setFlt} onOpen=${onOpen} />`;
+  return html`${lvl==='co'?null:html`<${OvHeat} M=${M} A=${A} pred=${pred} onOpen=${onOpen} />`}
+    <${OvTerrain} M=${M} flt=${flt} inScope=${inScope} />
+    <div class="ov-row"><${OvShare} M=${M} A=${A} flt=${flt} setFlt=${setFlt} />${ovKUI()?html`<${OvMetric} M=${M} flt=${flt} inScope=${inScope} />`:html`<${OvTrend} M=${M} flt=${flt} inScope=${inScope} />`}</div>
+    ${ovKUI()?html`<${OvTrendK} M=${M} flt=${flt} inScope=${inScope} />`:null}
+    <${OvCompletion} M=${M} A=${A} flt=${flt} setFlt=${setFlt} onOpen=${onOpen} dim0=${dim0} key=${'c'+dim0} />
+    <${OvGrowth} M=${M} A=${A} flt=${flt} setFlt=${setFlt} onOpen=${onOpen} dim0=${dim0} key=${'g'+dim0} />`;
+}
+
+/* ---------- Khoảng cách kế hoạch: tháng đang chạy và cả năm ----------
+   Còn thiếu = kế hoạch − thực hiện. Cần mỗi ngày = còn thiếu ÷ ngày làm việc còn lại.
+   Nhịp hiện tại = thực hiện ÷ ngày làm việc đã qua (tháng: giống "Bình quân ngày" ở thẻ Tốc độ). */
+function ovWdOf(M,per){const S=M.syn;if(per===S.period)return S.wdN;const V=M.ops.mIdx.has(per)?M.ops.view(per,false):null;return V&&V.wdN?V.wdN:21;}
+function OvGapPanel({title,done,plan,sched,schedLab,left,elapsed,unit,tipX}){
+  const kh=ovKh(),miss=Math.max(0,plan-done),need=left>0?miss/left:null,rate=elapsed>0?done/elapsed:null,ahead=done-sched;
+  const pc=v=>plan>0?clamp(v/plan*100,0,100):0,ok=ahead>=0,ratio=need&&rate?rate/need:null;
+  const st=plan<=0?['ne','Chưa có '+kh]:miss<=0?['ok','Đã đủ '+kh]:ok?['ok','Vượt tiến độ']:['bad','Chậm tiến độ'];
+  const ins=plan<=0?null:miss<=0?html`Đã vượt ${kh} <b>${mS(done-plan)}</b>.`
+    :need==null?html`Hết thời gian, còn thiếu <b class="dn">${mS(miss)}</b>.`
+    :html`Cần <b>${mS(need)}</b> mỗi ngày làm việc trong <b>${left}</b> ngày còn lại; nhịp hiện tại <b>${mS(rate)}</b>/ngày, ${ratio>=1?html`<b class="up">gấp ${nf(1,1).format(ratio)} lần</b> mức cần`:html`<b class="dn">mới bằng ${pct(ratio*100,0)}</b> mức cần`}.`;
+  return html`<div class=${'ov-gp '+st[0]}>
+    <div class="ov-gp-h"><b>${title}</b><span class=${'ov-pill2 '+st[0]}>${st[1]}</span></div>
+    <div class="ov-gp-bar" tabIndex="0" ...${ovTipP(()=>({t:title,rows:[['Thực hiện',mS(done),'','#0D746E'],[kh+' '+schedLab,mS(sched)],[ok?'Vượt tiến độ':'Hụt tiến độ',mS(Math.abs(ahead)),ok?'up':'dn'],[kh+' '+unit,mS(plan)],['Còn thiếu để đủ '+kh,mS(miss),miss>0?'dn':'up']],note:tipX||null}))}>
+      <em class="d" style=${{width:pc(done)+'%'}}></em>
+      ${sched>0&&sched<plan?html`<i class=${'mk'+(pc(sched)>80?' e':pc(sched)<20?' s':'')} style=${{left:pc(sched)+'%'}}><span>Mốc ${schedLab}</span></i>`:null}
+      ${pc(done)>=12?html`<span class="lb l">${pct(plan>0?done/plan*100:0,0)}</span>`:null}${miss>0&&pc(done)<70?html`<span class="lb r">thiếu ${mS(miss)}</span>`:null}</div>
+    <div class="ov-gp-g">
+      <div><span>Còn thiếu</span><b class=${miss>0?'dn':'up'}>${miss>0?mS(miss):'0'}</b></div>
+      <div><span>Cần mỗi ngày</span><b>${need==null?'—':mS(need)}</b></div>
+      <div><span>Nhịp hiện tại</span><b class=${ratio==null?'':ratio>=1?'up':'dn'}>${rate==null?'—':mS(rate)}</b></div>
+      <div><span>Ngày làm việc còn</span><b>${left}</b></div>
+    </div>
+    ${ins?html`<p class="ov-gp-i">${ins}</p>`:null}</div>`;
+}
+function OvGap({M,A}){
+  const S=M.syn,O=M.ops,T=A.T,Y=S.Y,Mo=S.Mo,kh=ovKh(),D=S.asOfDefault,el=AS_OF?S.wdTo(D):S.wdN,leftM=Math.max(0,S.wdN-el);
+  let wdPast=el,wdFut=leftM;for(let m=1;m<=12;m++){if(m===Mo)continue;const n=ovWdOf(M,Y+'-'+String(m).padStart(2,'0'));if(m<Mo)wdPast+=n;else wdFut+=n;}
+  const lab=AS_OF?'đến '+AS_OF:'cả tháng';
+  return html`<section class="card ov-card ov-gap" aria-labelledby="h-ovgap"><header class="card-h"><h2 id="h-ovgap">Khoảng cách kế hoạch</h2></header>
+    <div class="card-b ov-gap-b">
+      <${OvGapPanel} title=${'Tháng '+Mo+'/'+Y} done=${T.a} plan=${T.pmF} sched=${T.pm} schedLab=${lab} left=${leftM} elapsed=${el} unit="tháng"
+        tipX=${REAL?'Nhịp hiện tại tính cả 005 tạm tính, gồm phần ghi ngày tương lai dồn vào '+(AS_OF||'cuối kỳ')+'.':null} />
+      <${OvGapPanel} title=${'Năm '+Y} done=${T.ytd} plan=${T.pYr} sched=${T.pY} schedLab=${lab} left=${wdFut} elapsed=${wdPast} unit="năm"
+        tipX=${'Nhịp hiện tại = lũy kế ÷ '+wdPast+' ngày làm việc đã qua trong năm.'} />
+    </div></section>`;
+}
+
+/* ---------- Doanh thu theo ngày: Metric Card của Kokonut UI ----------
+   180 ngày gần nhất tới ngày đang xem, tách theo sản phẩm; so 7/30/90 ngày với cùng số ngày liền trước. Đơn vị: tỷ đồng. */
+function OvMetric({M,flt,inScope}){
+  const K=ovKUI();
+  const pred=useMemo(()=>c=>matchPC(c,flt)&&inScope(M.coById.get(c.co)),[M,flt.product,flt.channel,flt.cluster,flt.company]);
+  const prods=M.products.filter(p=>!flt.product||p.id===flt.product);
+  const data=useMemo(()=>{if(!K)return null;const S=M.syn,day=864e5,end=Date.UTC(S.Y,S.Mo-1,S.asOfDefault),start=end-179*day;
+    const ser=prods.map(p=>ovDaily(M,pred,p.id));const out=[];
+    for(let t=start;t<=end;t+=day){const d=new Date(t);out.push({date:d.toISOString().slice(0,10),parts:ser.map(m=>(m.get(t)||0)/1e9)});}
+    return out;},[M,pred,prods.length]);
+  if(!K||!data)return null;
+  return html`<section class="card ov-card" aria-labelledby="h-ovm"><header class="card-h"><h2 id="h-ovm">Doanh thu theo ngày (tỷ đồng)</h2>
+      <div class="card-r"><button type="button" class="kk-info" hidden aria-label="Cách đọc biểu đồ" ...${ovTipP(()=>({t:'Cách đọc',rows:[['Số lớn','Tổng doanh thu của kỳ đang chọn (7, 30 hoặc 90 ngày gần nhất)'],['Mức tăng, giảm','So với cùng số ngày ngay trước đó'],['Đường liền','Doanh thu từng ngày của kỳ đang chọn'],['Đường nét đứt màu cam','Cùng số ngày ngay trước đó, để so'],['Thanh màu','Tỷ trọng từng sản phẩm, rê chuột để làm nổi một sản phẩm'],['Rê hoặc kéo trên biểu đồ','Xem một ngày, hoặc chọn một khoảng ngày']],note:REAL?'Con người chưa có ngày phát sinh: phí mỗi kỳ chia đều theo ngày làm việc.':null}))}>i</button></div></header>
+    <div class="card-b"><div class="kui ov-mc">
+      <${K.MetricCard} label="Doanh thu" segments=${prods.map(p=>M.prodName[p.id]||p.id)} data=${data} events=${[]} periods=${[7,30,90]} defaultPeriod=${30} format="number" className="border-0 bg-transparent p-0" /></div></div></section>`;
+}
+
+/* v60 · Xu hướng doanh thu 2024–2026 dùng Metric Card thật của Kokonut UI (Nguyen 13/12).
+   Dữ liệu ngày từ 1/1 năm đầu tới ngày đang xem, tách theo sản phẩm; so 30/90/365 ngày với cùng số ngày liền trước. */
+function OvTrendK({M,flt,inScope}){
+  const K=ovKUI(),S=M.syn;
+  const pred=useMemo(()=>c=>matchPC(c,flt)&&inScope(M.coById.get(c.co)),[M,flt.product,flt.channel,flt.cluster,flt.company]);
+  const prods=M.products.filter(p=>!flt.product||p.id===flt.product);
+  const D=useMemo(()=>{if(!K)return null;const day=864e5,end=Date.UTC(S.Y,S.Mo-1,S.asOfDefault),start=Date.UTC(S.Y-2,0,1);
+    const ser=prods.map(p=>ovDaily(M,pred,p.id));const out=[];let a=0,b=0;
+    for(let t=start;t<=end;t+=day){const v=ser.map(m=>m.get(t)||0);const s=v.reduce((x,y)=>x+y,0);if(t>end-365*day)a+=s;else if(t>end-730*day)b+=s;
+      out.push({date:new Date(t).toISOString().slice(0,10),parts:v.map(x=>x/1e9)});}
+    return {out,a,b};},[M,pred,prods.length]);
+  if(!K||!D)return null;
+  const gg=D.b>0?ovG(D.a,D.b):null;
+  const ins=gg==null?null:html`365 ngày gần nhất đạt <b>${mS(D.a)}</b>, <b class=${gg>=0?'up':'dn'}>${gPct(gg)}</b> so 365 ngày trước đó.`;
+  return html`<section class="card ov-card" aria-labelledby="h-ovt"><header class="card-h"><h2 id="h-ovt">Xu hướng doanh thu ${S.Y-2}–${S.Y} (tỷ đồng)</h2></header>
+    <div class="card-b">${ins?html`<${OvIns}>${ins}<//>`:null}<div class="kui ov-mc">
+      <${K.MetricCard} label="Doanh thu" segments=${prods.map(p=>M.prodName[p.id]||p.id)} data=${D.out} events=${[]} periods=${[30,90,365]} defaultPeriod=${365} format="number" className="border-0 bg-transparent p-0" /></div></div></section>`;
+}
+
+/* ---------- Nhịp doanh thu 52 tuần: Activity Terrain của Kokonut UI ----------
+   Mỗi ô một ngày, độ đậm (và độ cao khi xem dạng địa hình) theo doanh thu ngày, tỷ đồng. */
+function OvTerrain({M,flt,inScope}){
+  const K=ovKUI();
+  const pred=useMemo(()=>c=>matchPC(c,flt)&&inScope(M.coById.get(c.co)),[M,flt.product,flt.channel,flt.cluster,flt.company]);
+  const D=useMemo(()=>{if(!K||!K.ActivityTerrain)return null;const S=M.syn,day=864e5,end=Date.UTC(S.Y,S.Mo-1,S.asOfDefault),start=end-363*day;
+    const m=ovDaily(M,pred,flt.product||'');const data=[];for(let t=start;t<=end;t+=day)data.push(Math.round((m.get(t)||0)/1e7)/100);
+    return {data,endDate:new Date(end).toISOString().slice(0,10)};},[M,pred]);
+  if(!D)return null;
+  return html`<section class="card ov-card" aria-labelledby="h-ovtr"><header class="card-h"><h2 id="h-ovtr">Nhịp doanh thu 12 tháng (tỷ đồng/ngày)</h2></header>
+    <div class="card-b"><div class="kui ov-tr"><${K.ActivityTerrain} title="Doanh thu theo ngày" data=${D.data} endDate=${D.endDate} defaultFlat=${true} className="border-0 bg-transparent" /></div>
+    ${REAL?html`<p class="ov-tr-n" ...${ovTipP(()=>({t:'Cách tính',rows:[['Xe cơ giới','theo ngày phát sinh'],['Con người','chia đều theo ngày làm việc của kỳ']]}))}>Con người chưa có ngày phát sinh · rê chuột để xem cách tính</p>`:null}</div></section>`;
 }
