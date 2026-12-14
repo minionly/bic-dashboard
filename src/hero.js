@@ -304,7 +304,7 @@ function CoCompare({M,id,flt}){
     for(const cell of S.cells){if(cell.co!==id||!matchPC(cell,flt))continue;const h=S.hist.get(cell.k);if(!h)continue;const a=cell.act,l=h[iL]||0,p=h[iP]||0;cur+=a;ly+=l;pm+=p;
       const add=(m,k)=>{const o=m.get(k)||{cur:0,ly:0,pm:0};o.cur+=a;o.ly+=l;o.pm+=p;m.set(k,o);};add(nv,bigKey(cell));if(!HIDE_CH.has(cell.ch))add(ch,cell.ch);}
     // nhóm địa bàn tương đương: 4 CTTV có kế hoạch năm gần nhất (tạm thay cho chỉ số tiềm năng địa bàn)
-    const T0=M.target.get(id)||0;const peers=M.companies.filter(x=>x.id!==id&&M.target.get(x.id)>0).sort((a,b)=>Math.abs(Math.log(M.target.get(a.id)/T0))-Math.abs(Math.log(M.target.get(b.id)/T0))).slice(0,4);
+    const T0=M.target.get(id)||0;const peers=M.cttv.filter(x=>x.id!==id&&M.target.get(x.id)>0).sort((a,b)=>Math.abs(Math.log(M.target.get(a.id)/T0))-Math.abs(Math.log(M.target.get(b.id)/T0))).slice(0,4);
     const ct=companyTotals(M,flt);const plm=ct.plan||M.target;const T=plm.get(id)||0;const own=rateOf(M,ct,id),cl=rateAgg(M,ct,M.companies.filter(x=>x.cl===c.cl).map(x=>x.id)).p,sys=rateAgg(M,ct,M.companies.map(x=>x.id)).p,pr=rateAgg(M,ct,peers.map(x=>x.id)).p;
     // tiềm năng bỏ ngỏ: ở từng mảng nghiệp vụ × kênh, nhóm tương đương làm được bao nhiêu điểm % kế hoạch, quy về kế hoạch của đơn vị
     const pT=peers.reduce((a,x)=>a+(plm.get(x.id)||0),0);const mine=new Map(),theirs=new Map();const ps=new Set(peers.map(x=>x.id));

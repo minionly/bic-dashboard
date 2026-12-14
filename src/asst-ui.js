@@ -467,7 +467,7 @@ function chatChart(E,spec,ctx){
       if(cl){const rows=M.companies.filter(c=>c.cl===cl).map(rateRow).filter(Boolean).sort((a,b)=>b.v-a.v).map(r=>({...r,sub:''}));
         const cr=rateAgg(M,ct,M.companies.filter(c=>c.cl===cl).map(c=>c.id));
         return {kind:'bars',title:'% so với kế hoạch · '+clusterLabel(cl)+scp,note:'Mỗi công ty so với kế hoạch '+P+' của chính nó, cùng phạm vi lọc. Cả cụm '+pct(cr.p)+'.',rows,goal:PLAN_FULL};}
-      const all=M.companies.map(rateRow).filter(Boolean).sort((a,b)=>b.v-a.v);
+      const all=M.cttv.map(rateRow).filter(Boolean).sort((a,b)=>b.v-a.v);
       return {kind:'bars',title:'5 công ty cao nhất và 5 thấp nhất'+scp,note:'% so với kế hoạch '+P+', toàn hệ thống, cùng phạm vi lọc.',rows:[...all.slice(0,5),{sep:true},...all.slice(-5)],goal:PLAN_FULL};
     }
     if(spec.type==='gap'&&co){
