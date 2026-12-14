@@ -426,7 +426,11 @@ const PCOLOR={XCG:'var(--p-xcg)',CN:'var(--p-cn)',TN_HH:'var(--p-tn)'};
 const periodLabel=p=>{const [y,m]=String(p||'').split('-');return 'Tháng '+Number(m)+'/'+y;};
 
 /* Tổng hợp: cộng số nguyên amount_minor rồi mới chia scale */
-function matchPC(f,flt){return (!flt.product||f.p===flt.product)&&(!flt.channel||f.ch===flt.channel);}
+/* Bộ lọc chọn nhiều (anh Vũ 14/12): chọn 1 mục thì dùng trường đơn như cũ (flt.cluster…); chọn từ 2 mục thì trường đơn để trống và danh sách nằm ở flt.m_cluster… */
+const FLT_KEYS=['cluster','company','product','channel'];
+function inFlt(flt,k,v){if(!flt)return true;const s=flt[k];if(s)return s===v;const a=flt['m_'+k];return !(a&&a.length>1)||a.includes(v);}
+function fMulti(flt,k){const a=flt&&!flt[k]&&flt['m_'+k];return a&&a.length>1?a:null;}
+function matchPC(f,flt){return inFlt(flt,'product',f.p)&&inFlt(flt,'channel',f.ch);}
 function companyTotals(M,flt){
   const t=new Map();
   for(const f of M.facts){if(!matchPC(f,flt))continue;const o=t.get(f.co)||{m:0,rows:0};o.m+=f.m;o.rows++;t.set(f.co,o);}
@@ -436,7 +440,7 @@ function companyTotals(M,flt){
    Không lọc nhóm/kênh: đây là % đạt kế hoạch. Có lọc: là phần đóng góp của nhóm/kênh vào % đạt kế hoạch.
    Mốc của một tập công ty = tổng phí ÷ tổng kế hoạch (công ty lớn không bị tính ngang công ty nhỏ). */
 let SPLIT_PLAN=false,PLAN_FRAC=1,AS_OF='';   // true khi đã có kế hoạch chia theo kênh và nghiệp vụ (hiện là giả lập): bộ lọc so trên kế hoạch riêng
-function isSliced(flt){return !!(flt&&(flt.product||flt.channel));}
+function isSliced(flt){return !!(flt&&(flt.product||flt.channel||fMulti(flt,'product')||fMulti(flt,'channel')));}
 function isFiltered(flt){return isSliced(flt)&&!SPLIT_PLAN;}
 function planMap(M,flt){const S=M.pc;if(!SPLIT_PLAN||!S||!isSliced(flt))return M.target;const key=(flt.product||'')+'|'+(flt.channel||'');S._pm=S._pm||new Map();let m=S._pm.get(key);
   if(!m){m=new Map();for(const c of S.cells){if(!matchPC(c,flt))continue;m.set(c.co,(m.get(c.co)||0)+c.plan*PLAN_FRAC);}S._pm.set(key,m);}return m;}
@@ -529,13 +533,16 @@ function App({M:M0,onReplaceData}){
       const h=curHash();const st=stackRef.current;
       if(st.length&&st[st.length-1]===h){stackRef.current=st.slice(0,-1);setStack(stackRef.current);}
       const r=parseHash(M);setView(r);
-      if(r.name==='overview') setFltRaw(f=>f.cluster===r.cluster?f:{...f,cluster:r.cluster,company:f.company&&M.coById.get(f.company).cl===r.cluster?f.company:''});
+      if(r.name==='overview') setFltRaw(f=>f.cluster===r.cluster?f:{...f,cluster:r.cluster,company:f.company&&M.coById.get(f.company).cl===r.cluster?f.company:'',m_cluster:[],m_company:[],mk:''});
       const y=scrollMem.current[h];requestAnimationFrame(()=>window.scrollTo(0,y!=null?y:0));
     };
     window.addEventListener('hashchange',onHash);return()=>window.removeEventListener('hashchange',onHash);
   },[M]);
 
-  const setFlt=useCallback(n=>{setFltRaw(n);if(n.cluster!==flt.cluster)navigate(clusterHash(n.cluster));},[flt.cluster,navigate]);
+  const setFlt=useCallback(n0=>{const n={...n0},mu=n._multi;delete n._multi;
+    for(const k of FLT_KEYS)if(!mu&&n[k]!==flt[k])n['m_'+k]=[];   // bấm chọn một mục ở biểu đồ: bỏ danh sách chọn nhiều của trường đó
+    n.mk=FLT_KEYS.map(k=>(fMulti(n,k)||[]).join(',')).join('|');
+    setFltRaw(n);if(n.cluster!==flt.cluster)navigate(clusterHash(n.cluster));},[flt,navigate]);
   const openCompany=useCallback(id=>{setDflt({product:flt.product,channel:flt.channel});navigate('#cong-ty-'+id);},[flt.product,flt.channel,navigate]);
   const parentHash=view.name==='company'?clusterHash(M.coById.get(view.id).cl):flt.cluster?'#tong-quan':null;
   const backHash=stack.length?stack[stack.length-1]:parentHash;
@@ -598,6 +605,27 @@ function hashLabel(M,h){
 }
 
 /* ---------- Bộ lọc ---------- */
+/* Ô lọc chọn nhiều (anh Vũ 14/12): bấm mở danh sách, tích một hay nhiều mục. Không tích mục nào = tất cả. */
+function MultiSel({id,icon,label,all,opts,k,flt,setFlt,onPick,M}){
+  const [open,setOpen]=useState(false);const ref=useRef(null);
+  useEffect(()=>{if(!open)return;const f=e=>{if(ref.current&&!ref.current.contains(e.target))setOpen(false);};const kf=e=>{if(e.key==='Escape')setOpen(false);};
+    document.addEventListener('mousedown',f);document.addEventListener('touchstart',f);document.addEventListener('keydown',kf);
+    return()=>{document.removeEventListener('mousedown',f);document.removeEventListener('touchstart',f);document.removeEventListener('keydown',kf);};},[open]);
+  const sel=flt[k]?[flt[k]]:(flt['m_'+k]||[]);
+  const apply=a=>{const n={...flt,_multi:true};n[k]=a.length===1?a[0]:'';n['m_'+k]=a.length>1?a:[];
+    if(k==='product'&&a.length===1&&n.channel&&M&&M.channelsByProduct[a[0]]&&!M.channelsByProduct[a[0]].has(n.channel))n.channel='';
+    onPick?onPick(n,a):setFlt(n);};
+  const tog=v=>apply(sel.includes(v)?sel.filter(x=>x!==v):[...sel,v]);
+  const nm=v=>(opts.find(o=>o[0]===v)||[v,v])[1];
+  const txt=!sel.length?all:sel.length<=2?sel.map(nm).join(', '):sel.length+' mục đã chọn';
+  return html`<div class=${'msel'+(sel.length?' on':'')} ref=${ref}>${icon?html`<span class="fic" aria-hidden="true">${icon}</span>`:null}
+    <span class="msel-l" id=${id+'-l'}>${label}</span>
+    <button type="button" class="msel-b" id=${id} aria-haspopup="listbox" aria-expanded=${open?'true':'false'} aria-labelledby=${id+'-l '+id} onClick=${()=>setOpen(o=>!o)}><span>${txt}</span></button>
+    ${open?html`<div class="msel-p" role="listbox" aria-multiselectable="true" aria-label=${label}>
+      <label class="msel-all"><input type="checkbox" checked=${!sel.length} onChange=${()=>apply([])} /><span>${all}</span></label>
+      ${opts.map(([v,l,sub])=>html`<label key=${v}><input type="checkbox" checked=${sel.includes(v)} onChange=${()=>tog(v)} /><span>${l}</span>${sub?html`<small>${sub}</small>`:null}</label>`)}
+    </div>`:null}</div>`;
+}
 function Filters({M,flt,setFlt,compact}){
   const set=(k,v)=>{
     const n={...flt,[k]:v};
@@ -605,23 +633,17 @@ function Filters({M,flt,setFlt,compact}){
     if(k==='product'&&n.channel&&v&&!M.channelsByProduct[v].has(n.channel)) n.channel='';
     setFlt(n);
   };
-  const cos=M.companies.filter(c=>!flt.cluster||c.cl===flt.cluster).slice().sort((a,b)=>a.name.localeCompare(b.name,'vi'));
+  const cos=M.companies.filter(c=>inFlt(flt,'cluster',c.cl)).slice().sort((a,b)=>a.name.localeCompare(b.name,'vi'));
   const chans=flt.product?[...M.channelsByProduct[flt.product]].sort((a,b)=>a.localeCompare(b,'vi')):M.allChannels;
-  const dirty=compact?(flt.product||flt.channel):(flt.cluster||flt.company||flt.product||flt.channel);
+  const dirty=compact?(flt.product||flt.channel):(flt.cluster||flt.company||flt.product||flt.channel||FLT_KEYS.some(k=>fMulti(flt,k)));
   const reset=()=>setFlt(compact?{...flt,product:'',channel:''}:EMPTY_FLT);
   return html`<section class=${'filters'+(compact?' compact':'')} aria-label="Bộ lọc">
     <div class="row">
       ${compact?null:html`
-      <div class="field"><span class="fic" aria-hidden="true">${DI.hex}</span><label for="f-cluster">Phạm vi</label>
-        <select id="f-cluster" class=${flt.cluster?'active':''} value=${flt.cluster} onChange=${e=>set('cluster',e.target.value)}>
-          <option value="">Toàn hệ thống · ${M.clusterIds.length} cụm</option>
-          ${M.clusterIds.map(id=>html`<option key=${id} value=${id}>${clusterLabel(id)} · ${M.companies.filter(c=>c.cl===id).length} công ty</option>`)}
-        </select></div>
-      <div class="field"><span class="fic" aria-hidden="true">${DI.building}</span><label for="f-company">CTTV</label>
-        <select id="f-company" class=${flt.company?'active':''} value=${flt.company} onChange=${e=>{const v=e.target.value;const n={...flt,company:v};if(v)n.cluster=M.coById.get(v).cl;setFlt(n);}}>
-          <option value="">${flt.cluster?'Tất cả công ty trong '+clusterLabel(flt.cluster):'Tất cả '+M.companies.length+' đơn vị'}</option>
-          ${cos.map(c=>html`<option key=${c.id} value=${c.id}>${c.name}</option>`)}
-        </select></div>`}
+      <${MultiSel} id="f-cluster" icon=${DI.hex} label="Phạm vi" all=${'Toàn hệ thống · '+M.clusterIds.length+' cụm'} k="cluster" flt=${flt} M=${M}
+        opts=${M.clusterIds.map(id=>[id,clusterLabel(id),M.companies.filter(c=>c.cl===id).length+' CTTV'])} onPick=${n=>{n.company='';n.m_company=[];setFlt(n);}} />
+      <${MultiSel} id="f-company" icon=${DI.building} label="CTTV" all=${flt.cluster?'Tất cả CTTV trong '+clusterLabel(flt.cluster):'Tất cả '+cos.length+' đơn vị'} k="company" flt=${flt} M=${M} setFlt=${setFlt}
+        opts=${cos.map(c=>[c.id,c.name,clusterLabel(c.cl)])} />`}
       ${compact?html`
       <div class="field">${compact?null:html`<span class="fic" aria-hidden="true">${DI.box}</span>`}<label for=${compact?'d-product':'f-product'}>${compact?'Nhóm sản phẩm':'Sản phẩm'}</label>
         <select id=${compact?'d-product':'f-product'} class=${flt.product?'active':''} value=${flt.product} onChange=${e=>set('product',e.target.value)}>
@@ -645,6 +667,9 @@ function ActiveChips({M,flt,setFlt,compact}){
   if(!compact&&flt.company) act.push({t:M.coById.get(flt.company).name,clear:()=>setFlt({...flt,company:''})});
   if(flt.product) act.push({t:M.prodName[flt.product],clear:()=>setFlt({...flt,product:''})});
   if(flt.channel) act.push({t:'Kênh '+flt.channel,clear:()=>setFlt({...flt,channel:''})});
+  for(const k of FLT_KEYS){const a=fMulti(flt,k);if(!a||(compact&&(k==='cluster'||k==='company')))continue;
+    const nm=v=>k==='cluster'?clusterLabel(v):k==='company'?coLabel(M,v):k==='product'?(M.prodName[v]||v):'Kênh '+v;
+    act.push({t:a.map(nm).join(', '),clear:()=>setFlt({...flt,['m_'+k]:[],_multi:true})});}
   if(!act.length) return html`<p class="scope-row">Đang xem: <strong>${scopeText(M,flt,compact)}</strong></p>`;
   return html`<div class="scope-row" role="group" aria-label="Bộ lọc đang áp dụng"><span>Đang lọc ${act.length} điều kiện:</span>
     ${act.map((a,i)=>html`<button type="button" key=${i} class="fchip" onClick=${a.clear} aria-label=${'Bỏ lọc '+a.t}><span class="pill">${a.t}${I.close}</span></button>`)}
@@ -661,17 +686,17 @@ function scopeText(M,flt,compact){
 
 /* ---------- Màn hình tổng quan ---------- */
 function Overview({tab,M,flt,setFlt,sort,setSort,onOpen,onBack,backLabel,onAsk,onAsstTab,goTab,ctxCo,setMode}){
-  const ct=useMemo(()=>companyTotals(M,flt),[M,flt.product,flt.channel]);
-  const inScope=c=>(!flt.cluster||c.cl===flt.cluster)&&(!flt.company||c.id===flt.company);
+  const ct=useMemo(()=>companyTotals(M,flt),[M,flt.product,flt.channel,flt.mk]);
+  const inScope=c=>inFlt(flt,'cluster',c.cl)&&inFlt(flt,'company',c.id);
   const scopeCos=M.companies.filter(inScope);
   const withData=scopeCos.filter(c=>ct.has(c.id));
   const total=withData.reduce((a,c)=>a+ct.get(c.id).v,0);
-  const scopeName=flt.company?M.coById.get(flt.company).name:flt.cluster?clusterLabel(flt.cluster):'Toàn hệ thống';
-  const sliceTxt=isSliced(flt)?' · '+[flt.product?M.prodName[flt.product]:null,flt.channel?'kênh '+flt.channel:null].filter(Boolean).join(' · '):'';
+  const scopeName=flt.company?M.coById.get(flt.company).name:fMulti(flt,'company')?fMulti(flt,'company').map(id=>coLabel(M,id)).join(', '):flt.cluster?clusterLabel(flt.cluster):fMulti(flt,'cluster')?fMulti(flt,'cluster').map(clusterLabel).join(', '):'Toàn hệ thống';
+  const sliceTxt=isSliced(flt)?' · '+[flt.product?M.prodName[flt.product]:fMulti(flt,'product')?fMulti(flt,'product').map(p=>M.prodName[p]||p).join(', '):null,flt.channel?'kênh '+flt.channel:fMulti(flt,'channel')?'kênh '+fMulti(flt,'channel').join(', '):null].filter(Boolean).join(' · '):'';
 
   // cơ cấu theo nhóm: bỏ bộ lọc nhóm để thấy đủ 3 nhóm, nhóm đang lọc được đánh dấu
-  const byProd=useMemo(()=>sumBy(M,f=>(!flt.channel||f.ch===flt.channel)&&inScope(M.coById.get(f.co)),f=>f.p),[M,flt]);
-  const bySg=useMemo(()=>sumBy(M,f=>f.p==='CN'&&(!flt.channel||f.ch===flt.channel)&&inScope(M.coById.get(f.co)),f=>f.sg||'(không phân nhóm)'),[M,flt]);
+  const byProd=useMemo(()=>sumBy(M,f=>(inFlt(flt,'channel',f.ch))&&inScope(M.coById.get(f.co)),f=>f.p),[M,flt]);
+  const bySg=useMemo(()=>sumBy(M,f=>f.p==='CN'&&(inFlt(flt,'channel',f.ch))&&inScope(M.coById.get(f.co)),f=>f.sg||'(không phân nhóm)'),[M,flt]);
   const prodVals=M.products.map(p=>byProd.has(p.id)?byProd.get(p.id).v:null);
   const prodTot=sharesOk(prodVals.map(v=>v||0));
   const prodSum=prodVals.reduce((a,b)=>a+(b||0),0);
@@ -716,7 +741,7 @@ function Overview({tab,M,flt,setFlt,sort,setSort,onOpen,onBack,backLabel,onAsk,o
     aria:'Con người, phân nhóm '+k+', '+money(o.v),readout:html`<b>Con người · ${k}</b> · ${vnd(o.v)}`}));
 
   // ----- Bản 19: dữ liệu cho các thẻ của trang Tổng quan -----
-  const byChan=useMemo(()=>sumBy(M,f=>(!flt.product||f.p===flt.product)&&inScope(M.coById.get(f.co)),f=>f.ch),[M,flt]);
+  const byChan=useMemo(()=>sumBy(M,f=>(inFlt(flt,'product',f.p))&&inScope(M.coById.get(f.co)),f=>f.ch),[M,flt]);
   const chanAll=[...byChan.entries()].filter(x=>!HIDE_CH.has(x[0])).sort((a,b)=>b[1].v-a[1].v);
   // Kênh ẩn vẫn nằm trong tổng phí: giữ thành một phần dư riêng để tỷ trọng cộng khớp tổng.
   const hidV=[...byChan.entries()].filter(x=>HIDE_CH.has(x[0])).reduce((a,x)=>a+x[1].v,0);const chanTot=sharesOk([...chanAll.map(x=>x[1].v),hidV]);
@@ -738,7 +763,7 @@ function Overview({tab,M,flt,setFlt,sort,setSort,onOpen,onBack,backLabel,onAsk,o
   const rk=withData.map(c=>({c,p:rateOf(M,ct,c.id)})).filter(r=>r.p!=null).sort((a,b)=>b.p-a.p).map((r,i)=>({...r,rank:i+1,l:filtered?null:lvlOf(r.p)}));
   const rkSplit=rk.length>=8;
   const donutItems=prodItems.map(x=>({...x,valueText:x.v!=null?moneyShort(x.v):''}));
-  const prodChan=useMemo(()=>sumBy(M,f=>inScope(M.coById.get(f.co)),f=>f.p+'|'+f.ch),[M,flt.cluster,flt.company]);
+  const prodChan=useMemo(()=>sumBy(M,f=>inScope(M.coById.get(f.co)),f=>f.p+'|'+f.ch),[M,flt.cluster,flt.company,flt.mk]);
   const prodRows=M.products.map(p=>{const chs=[...prodChan.entries()].filter(([k])=>k.split('|')[0]===p.id).map(([k,o])=>({ch:k.split('|')[1],v:o.v,rows:o.rows})).sort((a,b)=>b.v-a.v);const v=chs.reduce((a,x)=>a+x.v,0);return {p,v,chs:chs.filter(x=>!HIDE_CH.has(x.ch)),rows:chs.reduce((a,x)=>a+x.rows,0)};});
   const prodRowsTot=prodRows.reduce((a,r)=>a+r.v,0);
   const coName=M.coById.has(ctxCo)?M.coById.get(ctxCo).name:(rk.length?rk[rk.length-1].c.name:M.companies[0].name);
@@ -791,7 +816,7 @@ function Overview({tab,M,flt,setFlt,sort,setSort,onOpen,onBack,backLabel,onAsk,o
     ${M.syn?null:html`<div class="dgrid"><${SimCta} M=${M} onSim=${()=>{setMode('sim');window.scrollTo(0,0);}} /></div>`}
 `:null}
     ${tab==='cum'?html`
-    ${M.syn?(()=>{const cl=flt.cluster||M.clusterIds[0],f2={...flt,cluster:cl},isc=c=>c.cl===cl&&(!flt.company||c.id===flt.company);
+    ${M.syn?(()=>{const cl=flt.cluster||M.clusterIds[0],f2={...flt,cluster:cl},isc=c=>c.cl===cl&&(inFlt(flt,'company',c.id));
       return html`<div class="kk-lvl"><p class="kk-lvl-h">Bộ thẻ theo cụm · <b>${clusterLabel(cl)}</b>${flt.cluster?null:html` <span class="kk-lvl-s">· bấm để đổi cụm</span>`}</p>
         <div class="kk-pick" role="group" aria-label="Chọn cụm">${M.clusterIds.map(id=>html`<button type="button" key=${id} class=${id===cl?'on':''} aria-pressed=${id===cl?'true':'false'} onClick=${()=>setFlt({...flt,cluster:id,company:''})}>${clusterLabel(id)}</button>`)}</div></div>
       <${OvTop} M=${M} flt=${f2} inScope=${isc} />
@@ -882,7 +907,7 @@ function CompanyTable({M,flt,ct,sort,setSort,onOpen,total,withData,scopeName}){
   const filtered=isFiltered(flt);
   const clR=useMemo(()=>{const m=new Map();for(const id of [...M.clusterIds,'']){m.set(id,rateAgg(M,ct,M.companies.filter(c=>c.cl===id).map(c=>c.id)));}return m;},[M,ct]);
   const rankIn=useMemo(()=>{const m=new Map();for(const id of M.clusterIds){const r=M.companies.filter(c=>c.cl===id&&rateOf(M,ct,c.id)!=null).sort((a,b)=>rateOf(M,ct,b.id)-rateOf(M,ct,a.id));r.forEach((c,i)=>m.set(c.id,{i:i+1,n:r.length}));}return m;},[M,ct]);
-  let rows=M.companies.filter(c=>(!flt.cluster||c.cl===flt.cluster)&&(!flt.company||c.id===flt.company)).map(c=>{
+  let rows=M.companies.filter(c=>(inFlt(flt,'cluster',c.cl))&&(inFlt(flt,'company',c.id))).map(c=>{
     const v=ct.has(c.id)?ct.get(c.id).v:null;const t=(ct.plan||M.target).get(c.id)||null;const p=rateOf(M,ct,c.id);const cr=clR.get(c.cl);
     return {c,v,t,p,cr,d:p!=null&&cr.p!=null?p-cr.p:null,l:filtered?null:lvlOf(p)};
   });
@@ -1538,6 +1563,25 @@ body.asst-open .btn.ai[aria-expanded]{opacity:0;pointer-events:none;transform:sc
 .kk-perbar select{min-height:34px;font-size:14px}
 .kk-perw.own .kk-perbar select{background:#0D746E;color:#fff}
 .kk-perw.own>.ov-card,.kk-perw.own>section{box-shadow:0 0 0 2px #0D746E}
+.ov-bars svg.kk-dense .ov-bv{opacity:0;transition:opacity .12s}
+.ov-bars svg.kk-dense .ov-bar:hover .ov-bv,.ov-bars svg.kk-dense .ov-bar:focus .ov-bv,.ov-bars svg.kk-dense .ov-bar:focus-within .ov-bv{opacity:1}
+.ov-bars svg.kk-dense .ov-bar:hover .b{filter:brightness(1.12)}
+.msel{position:relative;display:grid;grid-template-columns:38px minmax(0,1fr);column-gap:10px;align-items:center;min-height:58px;padding:8px 12px 8px 10px;border-radius:var(--rc);background:var(--surface);box-shadow:var(--sh);min-width:0}
+.msel .msel-l{grid-column:2;align-self:end;font-size:12.5px;font-weight:600;color:#2E3D3A;line-height:1.2}
+.msel .msel-b{grid-column:2;align-self:start;display:flex;align-items:center;gap:8px;width:100%;min-height:26px;padding:0;border:0;background:none;font:inherit;font-size:14px;font-weight:700;color:var(--ink);text-align:left;cursor:pointer}
+.msel .msel-b span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.msel .msel-b::after{content:'';flex:none;width:8px;height:8px;margin:0 4px 4px 0;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg)}
+.msel.on{box-shadow:0 0 0 2px #0D746E,var(--sh)}
+.msel.on .msel-b{color:#0D746E}
+.msel-p{position:absolute;z-index:80;top:calc(100% + 6px);left:0;min-width:max(100%,260px);max-width:min(440px,92vw);max-height:min(60vh,460px);overflow:auto;padding:6px;border-radius:14px;background:var(--surface);border:1px solid #BFDFD9;box-shadow:0 18px 40px -12px rgba(9,62,59,.35)}
+.msel-p label{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:10px;font-size:15px;font-weight:500;color:#13201E;cursor:pointer}
+.msel-p label:hover{background:#E3EFED}
+.msel-p label.msel-all{font-weight:700;border-bottom:1px solid #DCE7E5;border-radius:10px 10px 0 0;margin-bottom:4px}
+.msel-p input{flex:none;width:18px;height:18px;margin:0;accent-color:#0D746E;cursor:pointer}
+.msel-p small{margin-left:auto;padding-left:12px;font-size:13px;color:#2E3D3A;white-space:nowrap}
+.slicers.kk-slf{display:flex;flex-wrap:wrap;gap:10px;padding:0;background:none;box-shadow:none}
+.slicers.kk-slf .msel{flex:1 1 260px;max-width:440px}
+.kk-perbar label{gap:0}
 </style>
 <script id="kk-fs">/* v53 · Chữ và số to hơn trên toàn trang (Nguyen 12/12: "lí nhí rất khó chịu").
    Nâng mọi cỡ chữ khai báo trong CSS: dưới 16px nhân 1.18, 16–30px nhân 1.08, lớn hơn giữ nguyên. Áp cả cho style nạp sau. */

@@ -58,7 +58,7 @@ function DeepBtn({on,set,id,label,hint}){
 /* ---------- Chiều 1 · Tốc độ ---------- */
 function PaceBoard({M,flt,setFlt,D,setD,onOpen,inScope,scopeName}){
   const S=M.syn,n=S.nDays;const [view,setView]=useState('day');const [deep,setDeep]=useState(false);const [who,setWho]=useState(false);const [curY,setCurY]=useState({});   // cột có line theo ngày, tuần, tháng (theo yêu cầu anh Tuấn); không dùng đường lũy kế
-  const pred=useMemo(()=>c=>matchPC(c,flt)&&inScope(M.coById.get(c.co)),[M,flt.product,flt.channel,flt.cluster,flt.company]);
+  const pred=useMemo(()=>c=>matchPC(c,flt)&&inScope(M.coById.get(c.co)),[M,flt.product,flt.channel,flt.cluster,flt.company,flt.mk]);
   // Số thật: r = phần DTPS (màu đậm), phần còn lại là 005 (màu nhạt). Bản demo: r = tái tục.
   const ser=useMemo(()=>{const a=new Float64Array(n+1),r=new Float64Array(n+1);let t5=0;
     for(const c of S.cells){if(!c.dd||!pred(c))continue;for(let d=1;d<=n;d++){a[d]+=c.dd[d];if(REAL)r[d]+=c.dd[d]-(c.dd5?c.dd5[d]:0);else if(c.ddR)r[d]+=c.ddR[d];}t5+=c.a5||0;}return {a,r,t5};},[S,pred]);
@@ -128,7 +128,7 @@ function PaceBoard({M,flt,setFlt,D,setD,onOpen,inScope,scopeName}){
 function GrowthBoard({M,flt,setFlt,onOpen,inScope,scopeName,pred:wkPred}){
   const S=M.syn;const [basis,setBasis]=useState('ly');const [deep,setDeep]=useState(false);const [dim,setDim]=useState('co');
   const MS=useMemo(()=>growthMonths(M),[M]);const [gmi,setGmi]=useState(MS[0]);
-  const pred=useMemo(()=>c=>matchPC(c,flt)&&inScope(M.coById.get(c.co)),[M,flt.product,flt.channel,flt.cluster,flt.company]);
+  const pred=useMemo(()=>c=>matchPC(c,flt)&&inScope(M.coById.get(c.co)),[M,flt.product,flt.channel,flt.cluster,flt.company,flt.mk]);
   const G=useMemo(()=>growthRows(M,pred,gmi),[M,pred,gmi]);const T=G.T;
   const base=basis==='ly'?'ly':'pm',bLab=basis==='ly'?G.mLy:G.mPm;
   const nameOf=(d,k)=>d==='co'?coLabel(M,k):d==='nv'?(M.prodName[k]||k):k;

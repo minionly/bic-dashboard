@@ -29,7 +29,7 @@ function critDataOps(M,k,flt){
 /* ---------- Bảng so sánh cụm: sắp xếp theo từng tiêu chí, mở xuống CTTV ---------- */
 function ClusterTable({M,flt,setFlt,onOpen}){
   const [sort,setSort]=useState({k:'pM',d:-1});const [open,setOpen]=useState({});
-  const st=useMemo(()=>cumStats(M,flt),[M,flt.product,flt.channel]);if(!st)return null;
+  const st=useMemo(()=>cumStats(M,flt),[M,flt.product,flt.channel,flt.mk]);if(!st)return null;
   const S=M.pc,sim=!!M.syn,one=!!flt.cluster;const sl=isSliced(flt)?[flt.product?M.prodName[flt.product]:null,flt.channel?'kênh '+flt.channel:null].filter(Boolean).join(' · '):'';
   const coRow=c=>({id:c.id,co:c,label:c.name.replace(/^BIC /,''),...cumRates({n:1,...st.get(c.id)})});
   const cosOf=id=>M.companies.filter(c=>c.cl===id&&st.has(c.id));
@@ -63,8 +63,8 @@ function Trend3Y({M,flt,inScope,scopeName}){
   const X=useMemo(()=>{if(!S||!ops)return null;const prods=M.products.map(p=>p.id);const rev={all:new Float64Array(36)};const has=new Uint8Array(36);for(const p of prods)rev[p]=new Float64Array(36);
     for(const c of S.cells){if(!matchPC(c,flt)||!inScope(M.coById.get(c.co)))continue;const h=S.hist.get(c.k);if(!h)continue;for(let i=0;i<36;i++){if(isNaN(h[i]))continue;has[i]=1;rev.all[i]+=h[i];if(rev[c.p])rev[c.p][i]+=h[i];}}
     const lr={all:new Float64Array(36).fill(NaN)};for(const p of prods)lr[p]=new Float64Array(36).fill(NaN);const coOk=id=>inScope(M.coById.get(id));
-    ops.months.forEach((m,i)=>{if(i>=36||!has[i])return;const rs=(ops.claims(m,coOk)||[]).filter(r=>!flt.product||r.k===flt.product);let a=0,b=0;for(const r of rs){a+=r.inc;b+=r.earned;if(lr[r.k])lr[r.k][i]=r.ratio==null?NaN:r.ratio;}lr.all[i]=b>0?a/b*100:NaN;});
-    let last=0;for(let i=0;i<36;i++)if(has[i])last=i;return {rev,lr,has,last,prods};},[M,flt.product,flt.channel,flt.cluster,flt.company]);
+    ops.months.forEach((m,i)=>{if(i>=36||!has[i])return;const rs=(ops.claims(m,coOk)||[]).filter(r=>inFlt(flt,'product',r.k));let a=0,b=0;for(const r of rs){a+=r.inc;b+=r.earned;if(lr[r.k])lr[r.k][i]=r.ratio==null?NaN:r.ratio;}lr.all[i]=b>0?a/b*100:NaN;});
+    let last=0;for(let i=0;i<36;i++)if(has[i])last=i;return {rev,lr,has,last,prods};},[M,flt.product,flt.channel,flt.cluster,flt.company,flt.mk]);
   if(!X)return null;
   const D=met==='rev'?X.rev:X.lr;const fixed=flt.product||'';const serK=fixed||ser;const keys=mode==='line'&&serK==='split'?X.prods:[serK==='split'?'all':serK];
   const Y0=S.Y0,lab=i=>'T'+(i%12+1)+'/'+(Y0+Math.floor(i/12));const fmt=v=>v==null||isNaN(v)?'—':met==='rev'?moneyShort(v):pct(v);
@@ -103,7 +103,7 @@ function Trend3Y({M,flt,inScope,scopeName}){
 
 /* ---------- Cơ cấu phí theo nghiệp vụ của từng cụm (số có nguồn, kỳ chốt) ---------- */
 function ClusterMix({M,flt,setFlt}){
-  const X=useMemo(()=>{const m=new Map();for(const f of M.facts){if(flt.channel&&f.ch!==flt.channel)continue;const cl=M.coById.get(f.co).cl;let o=m.get(cl);if(!o){o={};m.set(cl,o);}o[f.p]=(o[f.p]||0)+f.m/M.scale;}return m;},[M,flt.channel]);
+  const X=useMemo(()=>{const m=new Map();for(const f of M.facts){if(flt.channel&&f.ch!==flt.channel)continue;const cl=M.coById.get(f.co).cl;let o=m.get(cl);if(!o){o={};m.set(cl,o);}o[f.p]=(o[f.p]||0)+f.m/M.scale;}return m;},[M,flt.channel,flt.mk]);
   const prods=M.products.map(p=>p.id);const sum=o=>prods.reduce((a,p)=>a+Math.max(0,o[p]||0),0);
   const sys={};for(const o of X.values())for(const p of prods)sys[p]=(sys[p]||0)+(o[p]||0);
   const rows=[{id:'',label:'Toàn hệ thống',o:sys},...M.clusterIds.filter(id=>X.has(id)).map(id=>({id,label:clusterLabel(id),o:X.get(id)}))];

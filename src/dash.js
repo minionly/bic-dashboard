@@ -157,7 +157,7 @@ function SimCta({M,onSim}){const mo=moNum(M);
 /* Bồi thường và tái tục theo đoàn hệ: bảng theo CTTV × nghiệp vụ, không theo kênh, không xếp hạng */
 function OpsTables({M,coOk,scopeName,flt}){
   const ops=M.ops;const [per,setPer]=useState(M.period);if(!ops||!M.syn)return null;
-  const ord=M.products.map(p=>p.id),srt=a=>(a||[]).filter(r=>!flt||!flt.product||r.k===flt.product).sort((x,y)=>ord.indexOf(x.k)-ord.indexOf(y.k));
+  const ord=M.products.map(p=>p.id),srt=a=>(a||[]).filter(r=>!flt||inFlt(flt,'product',r.k)).sort((x,y)=>ord.indexOf(x.k)-ord.indexOf(y.k));
   const cl=srt(ops.claims(per,coOk)),co=srt(ops.cohorts(per,coOk));const nd=html`<span class="mut">Chưa đủ dữ liệu</span>`;
   const sum=(a,k)=>a.reduce((s,r)=>s+r[k],0);const cE=sum(cl,'earned'),cI=sum(cl,'inc'),oE=sum(co,'el'),oO=sum(co,'on'),oL=sum(co,'late');
   return html`<${Card} id="h-ops" cls="d12" icon=${DI.shield} title=${'Bồi thường và tái tục theo đoàn hệ · '+scopeName}
