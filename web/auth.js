@@ -367,6 +367,16 @@
           el('div', null, el('b', { text: fmtBytes(m.raw || 0) }), 'dung lượng gốc'),
           el('div', null, el('b', { text: String(m.n) }), 'mảnh trên Firestore')) : el('p', { text: 'Chưa có dữ liệu.' }),
         m ? el('p', { text: 'Tệp: ' + (m.name || '') + ' · người nạp: ' + (m.by || '') }) : null,
+        curRaw ? el('div', null,
+          el('button', { 'class': 'kn-btn', type: 'button', style: 'width:auto;padding:0 14px;height:36px;font-size:13px', text: 'Tải về dữ liệu đang dùng (.json.gz)', on: { click: function (e) {
+            /* 15/12 · Để đối chiếu với số BIC: tải đúng tệp trang đang dùng, bỏ các trường tạm bắt đầu bằng "_" */
+            var b = e.currentTarget; b.disabled = true;
+            gzip(JSON.stringify(curRaw, function (k, v) { return k.charAt(0) === '_' ? undefined : v; })).then(function (bytes) {
+              var a = el('a', { href: URL.createObjectURL(new Blob([bytes], { type: 'application/gzip' })), download: 'bic-du-lieu-web-' + new Date().toISOString().slice(0, 10) + '.json.gz' });
+              document.body.appendChild(a); a.click(); a.remove(); b.disabled = false;
+            }).catch(function (er) { b.disabled = false; b.textContent = 'Chưa tải được: ' + msg(er); });
+          } } }),
+          el('p', { 'class': 'kn-mut', text: 'Tệp nén gồm đúng dữ liệu trang đang dùng (DTPS, 005, kế hoạch). Dùng để gửi đối chiếu số.' })) : null,
         curRaw && curRaw.schema_version === 'bic-real-v1' ? daily(m) : null,
         el('h3', { text: me.owner && curRaw && curRaw.schema_version === 'bic-real-v1' ? 'Thay toàn bộ dữ liệu' : 'Nạp tệp mới' }),
         me.owner ? el('div', null,
