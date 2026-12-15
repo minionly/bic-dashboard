@@ -1,7 +1,7 @@
 /* ================= Tổng quan (12/2026): bản minh họa anh Thành + lưới CTTV anh Tuấn, sửa theo góp ý 12/12 =================
    Thứ tự: 6 ô chỉ số · Tốc độ tháng (đã khóa) · Bản đồ nhiệt CTTV theo cụm · Tỷ trọng · Xu hướng 3 năm · Hoàn thành KH · Tăng trưởng.
    Mỗi biểu đồ có một dòng nhận định. Chi tiết phụ hiện khi rê chuột (hoặc chạm) vào số.
-   Tháng đang chạy: kế hoạch và cùng kỳ của tháng lấy phần tương ứng số ngày làm việc đã qua (PLAN_FRAC), giống thẻ Tốc độ. */
+   Kế hoạch luôn tính cả tháng (KH lũy kế = 1/1 đến hết tháng). Tháng đang chạy: chỉ số cùng kỳ lấy phần tương ứng số ngày làm việc đã qua (PLAN_FRAC); pm/pYs chỉ dùng làm vạch tiến độ. */
 
 const OV_C={dk:'#0A5550',gr:'#2E9C94',yl:'#FFA600',or:'#FF6B7B',rd:'#C8324A',ne:'#CDD6D5',on:'#A7C2BE',te:'#0D746E',lo:'#FFA600',ink:'#13201E'};
 const OV_PAL=['#0D746E','#0083B0','#7682DE','#E46CCA','#FF6B7B','#FFA600','#A3B1AF'];

@@ -420,7 +420,7 @@ function buildModel(raw){
   try{M.ops=buildOps(M);M.syn=M.ops?M.ops.view(M.period,false):buildSyn(M);M.pc=M.syn;SPLIT_PLAN=!!(M.syn&&M.syn.cells&&M.syn.cells.length);}catch(e){try{console.error(e);}catch(_){}M.ops=null;M.syn=null;M.pc=null;SPLIT_PLAN=false;}
   // Số thật, tháng đang chạy: so lũy kế với phần mốc tạm tương ứng số ngày làm việc đã qua (cùng phép tính với thẻ Tốc độ).
   PLAN_FRAC=1;AS_OF='';
-  if(REAL&&M.syn){const S=M.syn,D=S.asOfDefault;AS_OF=D<S.nDays?D+'/'+S.Mo:'';if(AS_OF&&S.wdN>0){PLAN_FRAC=S.wdTo(D)/S.wdN;for(const [k,v] of target)target.set(k,v*PLAN_FRAC);M.tSum=tSum*PLAN_FRAC;}}
+  if(REAL&&M.syn){const S=M.syn,D=S.asOfDefault;AS_OF=D<S.nDays?D+'/'+S.Mo:'';if(AS_OF&&S.wdN>0)PLAN_FRAC=S.wdTo(D)/S.wdN;}M.asOf=AS_OF;M.planFrac=PLAN_FRAC;   // 15/12: kế hoạch luôn tính cả tháng (giống DB anh Thanh); PLAN_FRAC chỉ còn dùng cho số cùng kỳ và vạch tiến độ
   return M;
 }
 const PCOLOR={XCG:'var(--p-xcg)',CN:'var(--p-cn)',TN_HH:'var(--p-tn)'};
@@ -432,6 +432,15 @@ const FLT_KEYS=['cluster','company','product','channel'];
 function inFlt(flt,k,v){if(!flt)return true;const s=flt[k];if(s)return s===v;const a=flt['m_'+k];return !(a&&a.length>1)||a.includes(v);}
 function fMulti(flt,k){const a=flt&&!flt[k]&&flt['m_'+k];return a&&a.length>1?a:null;}
 function matchPC(f,flt){return inFlt(flt,'product',f.p)&&inFlt(flt,'channel',f.ch);}
+/* 15/12 · Kỳ xem khác kỳ mặc định: dựng lại facts, kế hoạch và danh sách có số từ đúng tháng đó, để bảng Theo cụm, Theo CTTV và thẻ cùng một nguồn.
+   Số theo tuần chỉ có ở kỳ mặc định. */
+function perModel(B,S,per){
+  const scale=B.scale,facts=[],target=new Map(),present=new Set();
+  for(const c of S.cells){if(c.act){facts.push({w:0,co:c.co,p:c.p,sg:c.sg||'',ch:c.ch,m:c.act*scale});present.add(c.co);}if(c.plan)target.set(c.co,(target.get(c.co)||0)+c.plan);}
+  let tSum=0;for(const v of target.values())tSum+=v;
+  const run=S.asOfDefault<S.nDays;   // chỉ tháng đang chạy mới có "đến ngày …"
+  return {...B,syn:S,pc:S,period:per,facts,target,tSum,present,asOf:run?B.asOf:'',planFrac:run?B.planFrac:1};
+}
 function companyTotals(M,flt){
   const t=new Map();
   for(const f of M.facts){if(!matchPC(f,flt))continue;const o=t.get(f.co)||{m:0,rows:0};o.m+=f.m;o.rows++;t.set(f.co,o);}
@@ -443,9 +452,9 @@ function companyTotals(M,flt){
 let SPLIT_PLAN=false,PLAN_FRAC=1,AS_OF='';   // true khi đã có kế hoạch chia theo kênh và nghiệp vụ (hiện là giả lập): bộ lọc so trên kế hoạch riêng
 function isSliced(flt){return !!(flt&&(flt.product||flt.channel||fMulti(flt,'product')||fMulti(flt,'channel')));}
 function isFiltered(flt){return isSliced(flt)&&!SPLIT_PLAN;}
-function planMap(M,flt){const S=M.pc;if(!SPLIT_PLAN||!S||!isSliced(flt))return M.target;const key=(flt.product||'')+'|'+(flt.channel||'');S._pm=S._pm||new Map();let m=S._pm.get(key);
-  if(!m){m=new Map();for(const c of S.cells){if(!matchPC(c,flt))continue;m.set(c.co,(m.get(c.co)||0)+c.plan*PLAN_FRAC);}S._pm.set(key,m);}return m;}
-const planWord=flt=>REAL?((PLAN_REF?'mốc tạm':isSliced(flt)?'kế hoạch chia ước tính':'kế hoạch')+(AS_OF?' đến '+AS_OF:'')):isSliced(flt)?'kế hoạch phân bổ mô phỏng':'kế hoạch tham chiếu';
+function planMap(M,flt){const S=M.pc;if(!SPLIT_PLAN||!S||!isSliced(flt))return M.target;const key=(flt.product||'')+'|'+(flt.channel||'')+'|'+(flt.mk||'');S._pm=S._pm||new Map();let m=S._pm.get(key);
+  if(!m){m=new Map();for(const c of S.cells){if(!matchPC(c,flt))continue;m.set(c.co,(m.get(c.co)||0)+c.plan);}S._pm.set(key,m);}return m;}
+const planWord=flt=>REAL?((PLAN_REF?'mốc tạm':isSliced(flt)?'kế hoạch chia ước tính':'kế hoạch')+' cả tháng'):isSliced(flt)?'kế hoạch phân bổ mô phỏng':'kế hoạch tham chiếu';
 const moNum=M=>Number(String(M.period||'').split('-')[1]);
 function rateOf(M,ct,id){if(!ct.has(id))return null;const t=(ct.plan||M.target).get(id);return t>0?ct.get(id).v/t*100:null;}
 // Mẫu số gồm mọi công ty có kế hoạch và có dữ liệu trong kỳ; công ty không có dòng ở phần đang lọc góp 0 vào tử số.
@@ -501,7 +510,8 @@ function App({M:M0,onReplaceData}){
   // Chế độ dữ liệu: 'src' = chỉ số có nguồn (mặc định mỗi lần mở); 'sim' = kịch bản mô phỏng (thêm lớp số giả lập).
   const [mode,setMode]=useState('sim');
   const [per,setPer]=useState('');   // v68 · kỳ xem chung cho cả trang ('' = kỳ mặc định của dữ liệu)
-  const M=useMemo(()=>{const B=mode==='sim'&&M0.syn?M0:{...M0,syn:null};if(!per||!B.syn||!M0.ops||per===B.syn.period)return B;const S=M0.ops.view(per,false);return S?{...B,syn:S}:B;},[M0,mode,per]);
+  const M=useMemo(()=>{const B=mode==='sim'&&M0.syn?M0:{...M0,syn:null};if(!per||!B.syn||!M0.ops||per===B.syn.period)return B;const S=M0.ops.view(per,false);return S?perModel(B,S,per):B;},[M0,mode,per]);
+  AS_OF=M.asOf||'';PLAN_FRAC=M.planFrac||1;   // nhãn "đến ngày" và số cùng kỳ theo đúng kỳ đang xem
   const init=useMemo(()=>parseHash(M0),[M0]);
   const [flt,setFltRaw]=useState(()=>({...EMPTY_FLT,cluster:init.name==='overview'?init.cluster:''}));
   const [sort,setSort]=useState({by:'value',dir:'desc'});
@@ -854,7 +864,7 @@ function Overview({tab,M,flt,setFlt,sort,setSort,onOpen,onBack,backLabel,onAsk,o
     </div>
     ${REAL?html`<details class="basis"><summary>${I.info}<span>Số BIC đến ${M.raw.operational.effective_demo_as_of.split('-').reverse().join('/')} · quy tắc tạm, chờ BIC xác nhận</span><span class="more-l">Cách tính</span></summary>
       <ul>${BICIngest.RULES.map(t=>html`<li key=${t}>${t}</li>`)}
-        <li>${PLAN_NOTE}${AS_OF?' Trong tháng đang chạy, % = phí lũy kế ÷ ('+(PLAN_REF?'mốc':'kế hoạch')+' tháng × ngày làm việc đã qua ÷ ngày làm việc cả tháng).':''}</li>
+        <li>${PLAN_NOTE} Mọi thẻ và bảng dùng cùng một cách: % KH tháng = phí ÷ kế hoạch cả tháng; % KH lũy kế = phí từ 1/1 ÷ kế hoạch từ 1/1 đến hết tháng đang xem.${AS_OF?' Tháng đang chạy: số cùng kỳ lấy phần tương ứng số ngày làm việc đã qua.':''}</li>
         <li>Tháng đang chạy tách hai màu: màu đậm là DTPS (đã hạch toán), màu nhạt là 005 (đã nhập đơn, chưa hạch toán). Các tháng trước chỉ có DTPS đã chốt.</li>
         <li>Hội Sở Chính không thuộc cụm nào nên không nằm trong phần so sánh theo cụm, nhưng vẫn tính vào tổng toàn hệ thống.</li>
         <li>Tốc độ = dự báo hết tháng ÷ mốc tháng. Dự báo = phí lũy kế ÷ số ngày làm việc đã qua × số ngày làm việc cả tháng, tính từ ngày làm việc thứ 5. Dưới 100%: kém tốc độ. Từ 100% đến dưới ${PACE_HI}%: đủ tốc độ. Từ ${PACE_HI}%: vượt tốc độ.</li>
